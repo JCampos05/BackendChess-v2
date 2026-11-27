@@ -37,6 +37,30 @@ const totalizar = (filas: Fila[]) => {
     };
 };
 
+type FilaCancelada = { pagado: number; reembolsado: boolean; montoReembolsado: number };
+
+/**
+ * Las canceladas no cuentan como inscritas ni en lo recaudado, pero su dinero se informa aparte:
+ * lo devuelto (reembolsado) y lo que el comité conserva (pagado - reembolsado).
+ */
+const totalizarCancelaciones = (filas: FilaCancelada[]) => {
+    const pagado = filas.reduce((s, f) => s + f.pagado, 0);
+    const reembolsado = filas.reduce((s, f) => s + f.montoReembolsado, 0);
+    return {
+        cantidad: filas.length,
+        con_reembolso: filas.filter((f) => f.reembolsado).length,
+        pagado,
+        reembolsado,
+        retenido: Math.max(pagado - reembolsado, 0),
+    };
+};
+
+const aFilaCancelada = (j: { monto_pagado: unknown; reembolsado: boolean; monto_reembolsado: unknown }): FilaCancelada => ({
+    pagado: Number(j.monto_pagado) || 0,
+    reembolsado: j.reembolsado,
+    montoReembolsado: Number(j.monto_reembolsado) || 0,
+});
+
 /** Resumen de finanzas de todas las ligas (una fila por liga) + total general. */
 export const getResumenLigas = async () => {
     const ligas = await prisma.infoLiga.findMany({
@@ -53,10 +77,17 @@ export const getResumenLigas = async () => {
         orderBy: { fecha_inicio: 'desc' },
     });
 
+    const canceladas = await prisma.jugadorLiga.findMany({
+        where: { estado: 'cancelado' },
+        select: { idLiga: true, monto_pagado: true, reembolsado: true, monto_reembolsado: true },
+    });
+
     const porLiga = ligas.map((l) => {
         const costo = Number(l.costo_inscripcion) || 0;
         const filas: Fila[] = l.jugadores_liga.map((j) => ({ pagado: Number(j.monto_pagado) || 0, costo }));
+        const filasCanceladas = canceladas.filter((c) => c.idLiga === l.idLiga).map(aFilaCancelada);
         return {
+            cancelaciones: totalizarCancelaciones(filasCanceladas),
             idLiga: l.idLiga,
             nombre: l.nombre,
             fecha_inicio: l.fecha_inicio,
@@ -66,7 +97,10 @@ export const getResumenLigas = async () => {
         };
     });
 
-    const general = totalizar(porLiga.flatMap((l) => l.filas));
+    const general = {
+        ...totalizar(porLiga.flatMap((l) => l.filas)),
+        cancelaciones: totalizarCancelaciones(canceladas.map(aFilaCancelada)),
+    };
     return {
         general,
         ligas: porLiga.map(({ filas, ...resto }) => resto),
@@ -75,7 +109,8 @@ export const getResumenLigas = async () => {
 
 /** Detalle financiero de una liga: resumen, por grupo, evolución mensual y lista de jugadores. */
 export const getDetalleLiga = async (idLiga: number) => {
-    const liga = await prisma.infoLiga.findUnique({
+    const [liga, canceladas] = await Promise.all([
+      prisma.infoLiga.findUnique({
         where: { idLiga },
         select: {
             idLiga: true,
@@ -94,7 +129,21 @@ export const getDetalleLiga = async (idLiga: number) => {
                 },
             },
         },
-    });
+      }),
+      prisma.jugadorLiga.findMany({
+        where: { idLiga, estado: 'cancelado' },
+        select: {
+            idJugadorLiga: true,
+            monto_pagado: true,
+            reembolsado: true,
+            monto_reembolsado: true,
+            fecha_inscripcion: true,
+            folio: true,
+            grupo: { select: { nombre: true } },
+            jugador: { select: { nombre: true, apellido1: true, apellido2: true } },
+        },
+      }),
+    ]);
     if (!liga) throw new NotFoundError('Liga no encontrada');
 
     const costo = Number(liga.costo_inscripcion) || 0;
@@ -147,7 +196,23 @@ export const getDetalleLiga = async (idLiga: number) => {
 
     return {
         liga: { idLiga: liga.idLiga, nombre: liga.nombre, fecha_inicio: liga.fecha_inicio, costo_inscripcion: costo },
-        resumen: totalizar(filas(jugadores)),
+        resumen: { ...totalizar(filas(jugadores)), cancelaciones: totalizarCancelaciones(canceladas.map(aFilaCancelada)) },
+        cancelados: canceladas
+            .map((c) => {
+                const f = aFilaCancelada(c);
+                return {
+                    idJugadorLiga: c.idJugadorLiga,
+                    nombre: [c.jugador.nombre, c.jugador.apellido1, c.jugador.apellido2].filter(Boolean).join(' '),
+                    grupo: c.grupo.nombre,
+                    folio: c.folio,
+                    fecha_inscripcion: c.fecha_inscripcion,
+                    monto_pagado: f.pagado,
+                    reembolsado: f.reembolsado,
+                    monto_reembolsado: f.montoReembolsado,
+                    retenido: Math.max(f.pagado - f.montoReembolsado, 0),
+                };
+            })
+            .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
         por_grupo: porGrupo,
         evolucion,
         jugadores: jugadores.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),

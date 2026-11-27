@@ -17,8 +17,8 @@ export const obtenerTorneosAsignados = async (idUsuario: number): Promise<number
     return asignaciones.map((a) => a.idTorneo);
 };
 
-/** Construye el filtro where para inscripciones según los parámetros */
-const buildWhere = (params: {
+/** Construye el filtro where (sin acotar por estado) para inscripciones según los parámetros */
+const buildWhereBase = (params: {
     idTorneo?: number;
     idTorneoIn?: number[];
     fechaInicio?: string;
@@ -45,6 +45,32 @@ const buildWhere = (params: {
     return fechaFilter;
 };
 
+/**
+ * Las canceladas no cuentan como inscritas ni en lo recaudado (igual que en Inscripciones del torneo):
+ * su dinero se informa aparte, ver `cancelaciones`.
+ */
+const buildWhere = (params: Parameters<typeof buildWhereBase>[0]): Prisma.InscripcionWhereInput => ({
+    ...buildWhereBase(params),
+    estado: { not: 'cancelado' },
+});
+
+type FilaCancelada = { monto_pagado: unknown; reembolsado: boolean; monto_reembolsado: unknown };
+
+/** Totales de las canceladas: lo devuelto (reembolsado) y lo que el comité conserva (pagado - reembolsado). */
+const totalizarCancelaciones = (filas: FilaCancelada[]) => {
+    const pagado = filas.reduce((s, f) => s + (Number(f.monto_pagado) || 0), 0);
+    const reembolsado = filas.reduce((s, f) => s + (Number(f.monto_reembolsado) || 0), 0);
+    return {
+        cantidad: filas.length,
+        con_reembolso: filas.filter((f) => f.reembolsado).length,
+        pagado,
+        reembolsado,
+        retenido: Math.max(pagado - reembolsado, 0),
+    };
+};
+
+const SELECT_CANCELADA = { monto_pagado: true, reembolsado: true, monto_reembolsado: true } as const;
+
 // ── Estadísticas generales de pagos ─────────────────────────
 
 export const getEstadisticasGenerales = async (params: {
@@ -55,13 +81,18 @@ export const getEstadisticasGenerales = async (params: {
 }) => {
     const where = buildWhere(params);
 
-    // Todas las inscripciones con su categoría para comparar monto vs costo
+    // Inscripciones activas con su categoría para comparar monto vs costo
     const inscripciones = await prisma.inscripcion.findMany({
         where,
         select: {
             monto_pagado: true,
             categoria: { select: { costo: true } },
         },
+    });
+
+    const canceladas = await prisma.inscripcion.findMany({
+        where: { ...buildWhereBase(params), estado: 'cancelado' },
+        select: SELECT_CANCELADA,
     });
 
     let pagosCompletos = 0;
@@ -90,6 +121,7 @@ export const getEstadisticasGenerales = async (params: {
 
     return {
         total_inscripciones: inscripciones.length,
+        cancelaciones: totalizarCancelaciones(canceladas),
         pagos_completos: pagosCompletos,
         pagos_parciales: pagosParciales,
         sin_pago: sinPago,
@@ -193,6 +225,7 @@ export const getEstadisticasPorTorneo = async (params: {
             fecha: true,
             lugar: true,
             inscripciones: {
+                where: { estado: { not: 'cancelado' } },
                 select: {
                     monto_pagado: true,
                     categoria: { select: { costo: true } },
@@ -200,6 +233,11 @@ export const getEstadisticasPorTorneo = async (params: {
             },
         },
         orderBy: { fecha: 'desc' },
+    });
+
+    const canceladasTorneos = await prisma.inscripcion.findMany({
+        where: { idTorneo: { in: torneos.map((t) => t.idTorneo) }, estado: 'cancelado' },
+        select: { idTorneo: true, ...SELECT_CANCELADA },
     });
 
     return torneos.map((t) => {
@@ -223,6 +261,7 @@ export const getEstadisticasPorTorneo = async (params: {
             fecha: t.fecha,
             lugar: t.lugar,
             total_inscripciones: t.inscripciones.length,
+            cancelaciones: totalizarCancelaciones(canceladasTorneos.filter((c) => c.idTorneo === t.idTorneo)),
             pagos_completos: pagosCompletos,
             pagos_parciales: pagosParciales,
             total_recaudado: totalRecaudado,
@@ -327,11 +366,14 @@ export const getEvolucionTemporal = async (params: {
 // ── Comparativa anual ────────────────────────────────────────
 
 export const getComparativaAnual = async (params: { idTorneo?: number; idTorneoIn?: number[] }) => {
-    const where: Prisma.InscripcionWhereInput = params.idTorneo
-        ? { idTorneo: params.idTorneo }
-        : params.idTorneoIn
-            ? { idTorneo: { in: params.idTorneoIn } }
-            : {};
+    const where: Prisma.InscripcionWhereInput = {
+        estado: { not: 'cancelado' },
+        ...(params.idTorneo
+            ? { idTorneo: params.idTorneo }
+            : params.idTorneoIn
+                ? { idTorneo: { in: params.idTorneoIn } }
+                : {}),
+    };
 
     const inscripciones = await prisma.inscripcion.findMany({
         where,

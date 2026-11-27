@@ -159,6 +159,9 @@ export const actualizarJugadorLigaSchema = z.object({
     pago_confirmado: z.boolean().optional(),
     monto_pagado:    z.number().min(0).optional(),
     rating_inicial:  z.number().int().min(0).optional(),
+    // Reembolso al cancelar (solo tiene efecto si la inscripción queda cancelada)
+    reembolsado:       z.boolean().optional(),
+    monto_reembolsado: z.number().min(0).optional(),
 });
 
 export const crearPartidaLigaSchema = registrarPartidaLigaSchema.extend({

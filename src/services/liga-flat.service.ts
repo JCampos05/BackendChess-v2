@@ -429,9 +429,24 @@ export const actualizarJugadorLigaFlat = async (
         }
     }
 
+    // Reembolso: solo existe en inscripciones canceladas. Si se reactiva, se limpia; si se indica que
+    // no hubo reembolso, el monto queda en 0 (el dinero pagado se retiene).
+    const quedaCancelada = (datos.estado ?? jugadorLiga.estado) === 'cancelado';
+    let datosReembolso: { reembolsado?: boolean; monto_reembolsado?: number } = {};
+    if (!quedaCancelada) {
+        datosReembolso = { reembolsado: false, monto_reembolsado: 0 };
+    } else if (datos.reembolsado !== undefined) {
+        const montoPagadoFinal = datos.monto_pagado ?? Number(jugadorLiga.monto_pagado);
+        const montoReembolsado = datos.reembolsado ? (datos.monto_reembolsado ?? montoPagadoFinal) : 0;
+        if (montoReembolsado > montoPagadoFinal)
+            throw new ValidationError('El monto reembolsado no puede ser mayor al monto pagado');
+        datosReembolso = { reembolsado: datos.reembolsado, monto_reembolsado: montoReembolsado };
+    }
+
     return prisma.jugadorLiga.update({
         where: { idJugadorLiga },
         data:  {
+            ...datosReembolso,
             ...(datos.idGrupoLiga     !== undefined && { idGrupoLiga:     datos.idGrupoLiga }),
             ...(datos.posicion        !== undefined && { posicion:        datos.posicion }),
             ...(datos.estado          !== undefined && { estado:          datos.estado }),
