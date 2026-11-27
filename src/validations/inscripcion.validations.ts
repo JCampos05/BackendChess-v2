@@ -13,6 +13,9 @@ export const actualizarInscripcionSchema = z.object({
     // El frontend manda null explícito cuando el textarea de notas queda
     // vacío (ver edicion-inscripcion.ts) — sin .nullable() Zod lo rechaza.
     notas: z.string().optional().nullable(),
+    // Reembolso al cancelar (solo tiene efecto si la inscripción queda cancelada)
+    reembolsado: z.boolean().optional(),
+    monto_reembolsado: z.number().min(0, 'El monto no puede ser negativo').optional(),
 });
 
 export const confirmarPagoSchema = z.object({

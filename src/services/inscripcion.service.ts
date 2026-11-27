@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
-import { NotFoundError, ConflictError, ForbiddenError } from '../middleware/error.middleware';
+import { NotFoundError, ConflictError, ForbiddenError, ValidationError } from '../middleware/error.middleware';
 import {
     ActualizarInscripcionDto,
     ConfirmarPagoDto,
@@ -99,7 +99,7 @@ export const actualizarInscripcion = async (
 ) => {
     const inscripcion = await prisma.inscripcion.findUnique({
         where:  { idInscripcion },
-        select: { idInscripcion: true, estado: true },
+        select: { idInscripcion: true, estado: true, monto_pagado: true },
     });
     if (!inscripcion) throw new NotFoundError('Inscripción no encontrada');
 
@@ -107,6 +107,21 @@ export const actualizarInscripcion = async (
     let estadoFinal = datos.estado;
     if ((estadoFinal as string) === 'pendiente') {
         estadoFinal = 'pendiente_pago' as typeof estadoFinal;
+    }
+
+    // Reembolso: solo existe en inscripciones canceladas. Si se reactiva, se limpia; si se
+    // indica que no hubo reembolso, el monto queda en 0 (el dinero pagado se retiene).
+    const quedaCancelada = (estadoFinal ?? inscripcion.estado) === 'cancelado';
+    let datosReembolso: { reembolsado?: boolean; monto_reembolsado?: number } = {};
+    if (!quedaCancelada) {
+        datosReembolso = { reembolsado: false, monto_reembolsado: 0 };
+    } else if (datos.reembolsado !== undefined) {
+        const montoPagadoFinal = datos.monto_pagado ?? Number(inscripcion.monto_pagado);
+        const montoReembolsado = datos.reembolsado ? (datos.monto_reembolsado ?? montoPagadoFinal) : 0;
+        if (montoReembolsado > montoPagadoFinal) {
+            throw new ValidationError('El monto reembolsado no puede ser mayor al monto pagado');
+        }
+        datosReembolso = { reembolsado: datos.reembolsado, monto_reembolsado: montoReembolsado };
     }
 
     return prisma.inscripcion.update({
@@ -122,6 +137,7 @@ export const actualizarInscripcion = async (
                 estado: estadoFinal as 'pendiente_pago' | 'confirmado' | 'cancelado',
             }),
             ...(datos.notas          !== undefined && { notas:           datos.notas }),
+            ...datosReembolso,
             fecha_actualizacion: new Date(),
         },
         include: {
