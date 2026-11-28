@@ -394,63 +394,41 @@ export const cargarRankingFinal = async (
 
 // ── Lista inicial y ranking final públicos ───────────────────
 
+/**
+ * Lista inicial pública de una categoría: SIEMPRE sale de las inscripciones confirmadas, antes y después de que el
+ * torneo arranque. No exige el pago completo (un pago parcial con inscripción confirmada sí aparece) ni depende de
+ * `estadisticas_torneo`: esas filas solo existen para quien ya jugó, y dejarían fuera a quien aún no ha tenido partida
+ * (bye o ausencia en la primera ronda, por ejemplo).
+ */
 export const getListaInicialPublica = async (
     idTorneo: number,
     idTorneoCategoria: number
 ) => {
+    const torneoCategoria = await prisma.torneoCategoria.findUnique({
+        where: { idTorneoCat: idTorneoCategoria },
+        select: { idTorneo: true, idCategoria: true },
+    });
+    if (!torneoCategoria || torneoCategoria.idTorneo !== idTorneo) return [];
+
     const tipoRating = await obtenerTipoRatingTorneo(idTorneo);
     const claseRitmo = tipoRating === 'nacional' ? await claseDeTorneoCategoria(idTorneoCategoria) : null;
-    const estadisticas = await prisma.estadisticaTorneo.findMany({
-        where: { idTorneo, idTorneoCategoria },
-        include: INCLUDE_JUGADOR,
+
+    const inscripciones = await prisma.inscripcion.findMany({
+        where: {
+            idTorneo,
+            idCategoria: torneoCategoria.idCategoria,
+            estado: 'confirmado',
+        },
+        select: {
+            edad: true,
+            jugador: {
+                select: { idJugador: true, nombre: true, apellido1: true, apellido2: true, rating_estatal: true, rating_nacional_estandar: true, rating_nacional_rapido: true, rating_nacional_blitz: true },
+            },
+        },
     });
 
-    // Las estadísticas se crean cuando el torneo arranca. Antes de eso la lista
-    // inicial sale de las inscripciones con pago confirmado de esa categoría.
-    if (estadisticas.length === 0) {
-        const torneoCategoria = await prisma.torneoCategoria.findUnique({
-            where: { idTorneoCat: idTorneoCategoria },
-            select: { idTorneo: true, idCategoria: true },
-        });
-        if (!torneoCategoria || torneoCategoria.idTorneo !== idTorneo) return [];
-
-        const inscripciones = await prisma.inscripcion.findMany({
-            where: {
-                idTorneo,
-                idCategoria: torneoCategoria.idCategoria,
-                estado: 'confirmado',
-                pago_confirmado: true,
-            },
-            select: {
-                edad: true,
-                jugador: {
-                    select: { idJugador: true, nombre: true, apellido1: true, apellido2: true, rating_estatal: true, rating_nacional_estandar: true, rating_nacional_rapido: true, rating_nacional_blitz: true },
-                },
-            },
-        });
-
-        return inscripciones
-            .map((i) => ({ ...i.jugador, rating: ratingSegunTipo(i.jugador, tipoRating, claseRitmo), jugador: { edad: i.edad } }))
-            .sort((a, b) => b.rating - a.rating);
-    }
-
-    // La edad con la que se inscribió cada jugador (no se publica la fecha de nacimiento)
-    const edadPor = await edadesDeInscripcion(idTorneo, estadisticas.map((e) => e.idJugador));
-
-    return estadisticas
-        .filter((e) => e.jugador !== null)
-        .map((e) => ({
-            jugador: { edad: edadPor.get(e.idJugador) ?? null },
-            idJugador: e.jugador!.idJugador,
-            nombre: e.jugador!.nombre,
-            apellido1: e.jugador!.apellido1,
-            apellido2: e.jugador!.apellido2,
-            rating_estatal: e.jugador!.rating_estatal,
-            rating_nacional_estandar: e.jugador!.rating_nacional_estandar,
-            rating_nacional_rapido: e.jugador!.rating_nacional_rapido,
-            rating_nacional_blitz: e.jugador!.rating_nacional_blitz,
-            rating: ratingSegunTipo(e.jugador!, tipoRating, claseRitmo),
-        }))
+    return inscripciones
+        .map((i) => ({ ...i.jugador, rating: ratingSegunTipo(i.jugador, tipoRating, claseRitmo), jugador: { edad: i.edad } }))
         .sort((a, b) => b.rating - a.rating);
 };
 
