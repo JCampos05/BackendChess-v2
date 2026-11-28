@@ -3,6 +3,7 @@ import { authMiddleware } from '../middleware/auth.middleware';
 import { cualquierAdmin, soloAdminGral } from '../middleware/roles.middleware';
 import { verificarAccesoTorneo, verificarAccesoTorneoResuelto, resolverIdTorneoDesdeInscripcion } from '../middleware/torneo-admin.middleware';
 import * as inscripcionController from '../controllers/inscripcion.controller';
+import * as noPareadosCtrl from '../controllers/no-pareados.controller';
 
 const router = Router();
 
@@ -13,6 +14,13 @@ router.get('/torneo/:idTorneo',
     authMiddleware, cualquierAdmin,
     verificarAccesoTorneo('idTorneo'),
     inscripcionController.listarPorTorneo
+);
+
+// GET /api/inscripciones/torneo/:idTorneo/categoria/:idTorneoCategoria/ronda/:numero/no-pareados
+router.get('/torneo/:idTorneo/categoria/:idTorneoCategoria/ronda/:numero/no-pareados',
+    authMiddleware, cualquierAdmin,
+    verificarAccesoTorneo('idTorneo'),
+    noPareadosCtrl.listar
 );
 
 // GET /api/inscripciones/jugador/:idJugador

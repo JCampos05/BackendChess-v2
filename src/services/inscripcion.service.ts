@@ -99,9 +99,41 @@ export const actualizarInscripcion = async (
 ) => {
     const inscripcion = await prisma.inscripcion.findUnique({
         where:  { idInscripcion },
-        select: { idInscripcion: true, estado: true, monto_pagado: true },
+        select: { idInscripcion: true, estado: true, monto_pagado: true, idTorneo: true, idJugador: true, idCategoria: true },
     });
     if (!inscripcion) throw new NotFoundError('Inscripción no encontrada');
+
+    // Bye / ausencia por ronda: las rondas deben existir en la categoría y el jugador no puede tener ya mesa en ellas
+    let datosRondasEstado: { rondas_estado?: Prisma.InputJsonValue | typeof Prisma.DbNull } = {};
+    if (datos.rondas_estado !== undefined) {
+        const marcas = datos.rondas_estado;
+        if (marcas === null || Object.keys(marcas).length === 0) {
+            datosRondasEstado = { rondas_estado: Prisma.DbNull };
+        } else {
+            const torneoCat = inscripcion.idCategoria
+                ? await prisma.torneoCategoria.findFirst({
+                    where: { idTorneo: inscripcion.idTorneo, idCategoria: inscripcion.idCategoria },
+                    select: { idTorneoCat: true, rondas: true },
+                })
+                : null;
+            if (!torneoCat) throw new ValidationError('La inscripción no tiene una categoría del torneo');
+
+            const numeros = Object.keys(marcas).map(Number);
+            const fuera = numeros.find((n) => n < 1 || n > torneoCat.rondas);
+            if (fuera !== undefined) throw new ValidationError(`La ronda ${fuera} no existe: la categoría tiene ${torneoCat.rondas} rondas`);
+
+            const conMesa = await prisma.mesa.findFirst({
+                where: {
+                    ronda: { idTorneo: inscripcion.idTorneo, idTorneoCategoria: torneoCat.idTorneoCat, numeroRonda: { in: numeros } },
+                    OR: [{ idJugadorBlanco: inscripcion.idJugador }, { idJugadorNegro: inscripcion.idJugador }],
+                },
+                select: { ronda: { select: { numeroRonda: true } } },
+            });
+            if (conMesa) throw new ConflictError(`El jugador ya tiene mesa en la ronda ${conMesa.ronda.numeroRonda}: no se puede marcar bye o ausencia`);
+
+            datosRondasEstado = { rondas_estado: marcas };
+        }
+    }
 
     // Mapear 'pendiente' → 'pendiente_pago' por compatibilidad con payloads anteriores
     let estadoFinal = datos.estado;
@@ -138,6 +170,7 @@ export const actualizarInscripcion = async (
             }),
             ...(datos.notas          !== undefined && { notas:           datos.notas }),
             ...datosReembolso,
+            ...datosRondasEstado,
             fecha_actualizacion: new Date(),
         },
         include: {

@@ -7,6 +7,7 @@ import * as torneoCtrl from '../controllers/torneo.controller';
 import * as estCtrl from '../controllers/estadisticas-torneo.controller';
 import * as inscPubCtrl from '../controllers/inscripcion-publica.controller';
 import * as ligaCtrl from '../controllers/liga-flat.controller';
+import { noPareadosDeRonda } from '../services/no-pareados.service';
 
 // ════════════════════════════════════════════════════════════
 // /api/consulta — consultas públicas SIN ids numéricos en la ruta.
@@ -88,6 +89,17 @@ router.get('/torneos/:slug/rondas', via(torneo, Ops.getRondasByTorneoPublico));
 router.get('/torneos/:slug/categorias/:categoria/lista-inicial', via(torneoYCategoria, estCtrl.getListaInicialPublica));
 router.get('/torneos/:slug/categorias/:categoria/ranking-final', via(torneoYCategoria, estCtrl.getRankingFinalPublico));
 router.get('/torneos/:slug/categorias/:categoria/rondas/:numero/mesas', via(torneoCategoriaRonda, Ops.getMesasByRondaPublico));
+
+// Jugadores sin mesa en la ronda y por qué (bye, ausente o descanso por número impar). Solo nombre y motivo.
+router.get('/torneos/:slug/categorias/:categoria/rondas/:numero/no-pareados', via(torneoYCategoria, async (req, res, next) => {
+    try {
+        const p = req.params as Params;
+        const numero = Number(p.numero);
+        if (!Number.isInteger(numero) || numero < 1) throw new NotFoundError('Ronda');
+        const lista = await noPareadosDeRonda(Number(p.idTorneo), Number(p.idTorneoCategoria), numero);
+        res.json({ ok: true, data: lista.map(({ nombre, motivo }) => ({ nombre, motivo })) });
+    } catch (err) { next(err); }
+}));
 
 // ── Ligas ────────────────────────────────────────────────────
 const liga: Resolutor = async (_r, p) => { p.idLiga = String(await idLiga(p.slug)); };
