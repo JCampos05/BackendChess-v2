@@ -11,5 +11,6 @@ router.get('/por-categoria',    ctrl.getEstadisticasPorCategoria);
 router.get('/por-torneo',       ctrl.getEstadisticasPorTorneo);
 router.get('/evolucion',        ctrl.getEvolucionTemporal);
 router.get('/comparativa-anual', ctrl.getComparativaAnual);
+router.get('/cancelaciones',     ctrl.getCancelaciones);
 
 export default router;

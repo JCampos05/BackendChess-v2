@@ -404,3 +404,46 @@ export const getComparativaAnual = async (params: { idTorneo?: number; idTorneoI
             promedio_pago: e.count_con_pago > 0 ? parseFloat((e.suma_pagos / e.count_con_pago).toFixed(2)) : 0,
         }));
 };
+// ── Detalle de cancelaciones y reembolsos ────────────────────
+
+/** Lista de inscripciones canceladas con lo pagado, lo reembolsado y lo retenido. */
+export const getCancelaciones = async (params: {
+    idTorneo?: number;
+    idTorneoIn?: number[];
+    fechaInicio?: string;
+    fechaFin?: string;
+}) => {
+    const canceladas = await prisma.inscripcion.findMany({
+        where: { ...buildWhereBase(params), estado: 'cancelado' },
+        select: {
+            idInscripcion: true,
+            folio: true,
+            fecha_inscripcion: true,
+            monto_pagado: true,
+            reembolsado: true,
+            monto_reembolsado: true,
+            jugador: { select: { nombre: true, apellido1: true, apellido2: true } },
+            categoria: { select: { nombre: true } },
+            torneo: { select: { nombre: true } },
+        },
+    });
+
+    return canceladas
+        .map((c) => {
+            const pagado = Number(c.monto_pagado) || 0;
+            const reembolsado = Number(c.monto_reembolsado) || 0;
+            return {
+                idInscripcion: c.idInscripcion,
+                nombre: [c.jugador.nombre, c.jugador.apellido1, c.jugador.apellido2].filter(Boolean).join(' '),
+                categoria: c.categoria?.nombre ?? 'Sin categoría',
+                torneo: c.torneo.nombre,
+                folio: c.folio,
+                fecha_inscripcion: c.fecha_inscripcion,
+                monto_pagado: pagado,
+                reembolsado: c.reembolsado,
+                monto_reembolsado: reembolsado,
+                retenido: Math.max(pagado - reembolsado, 0),
+            };
+        })
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+};

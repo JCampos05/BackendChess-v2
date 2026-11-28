@@ -111,3 +111,19 @@ export const getComparativaAnual = async (
         res.json({ ok: true, data });
     } catch (err) { next(err); }
 };
+
+export const getCancelaciones = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const scope = await resolverScopeTorneo(req, parseIdTorneo(req.query.idTorneo));
+        const data = await service.getCancelaciones({
+            ...scope,
+            fechaInicio: req.query.fecha_inicio as string | undefined,
+            fechaFin: req.query.fecha_fin as string | undefined,
+        });
+        res.json({ ok: true, data });
+    } catch (err) { next(err); }
+};
