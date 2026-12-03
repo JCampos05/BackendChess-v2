@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { AuthRequest } from '../types';
 import { ZodError } from 'zod';
 import * as torneoService from '../services/torneo.service';
+import { actualizarRatingsDeTorneo } from '../services/jugador.service';
+import { ratingsMasivoSchema } from '../validations/jugador.validations';
 import { clasificarCategoriasDeTorneo } from '../services/ritmo-rating-config.service';
 import {
     crearTorneoSchema,
@@ -288,6 +290,21 @@ export const clasificacionRitmos = async (
         const idTorneo = Number(req.params.id);
         if (isNaN(idTorneo)) { res.status(400).json({ ok: false, mensaje: 'ID de torneo inválido' }); return; }
         res.json({ ok: true, data: await clasificarCategoriasDeTorneo(idTorneo) });
+    } catch (err) { next(err); }
+};
+
+// POST /api/torneos/:id/ratings — carga de ratings desde las listas (adminGral o adminTorneo asignado)
+export const actualizarRatings = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const idTorneo = Number(req.params.id);
+        if (isNaN(idTorneo)) { res.status(400).json({ ok: false, mensaje: 'ID de torneo inválido' }); return; }
+        const datos = ratingsMasivoSchema.safeParse(req.body);
+        if (!datos.success) { zodFail(res, datos.error); return; }
+        res.json({ ok: true, data: await actualizarRatingsDeTorneo(idTorneo, datos.data) });
     } catch (err) { next(err); }
 };
 

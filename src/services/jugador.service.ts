@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
-import { NotFoundError, ConflictError } from '../middleware/error.middleware';
+import { NotFoundError, ConflictError, ValidationError } from '../middleware/error.middleware';
 import {
     CrearJugadorDto,
     ActualizarJugadorDto,
@@ -584,6 +584,34 @@ export const listarJugadoresParaRatings = async () => {
         },
         orderBy: [{ apellido1: 'asc' }, { apellido2: 'asc' }, { nombre: 'asc' }],
     });
+};
+
+/**
+ * Carga de ratings desde las listas de un torneo (adminGral o adminTorneo asignado). El campo debe corresponder
+ * al tipo de rating del torneo y todos los jugadores deben tener una inscripción vigente en él; si alguno no
+ * cumple, no se escribe nada.
+ */
+export const actualizarRatingsDeTorneo = async (idTorneo: number, datos: RatingsMasivoDto) => {
+    const torneo = await prisma.torneo.findUnique({ where: { idTorneo }, select: { tipo_rating: true } });
+    if (!torneo) throw new NotFoundError('Torneo no encontrado');
+    if (torneo.tipo_rating === 'sin_rating') {
+        throw new ValidationError('Este torneo no cuenta para rating');
+    }
+    if ((datos.campo === 'rating_estatal') !== (torneo.tipo_rating === 'estatal')) {
+        throw new ValidationError('El rating a actualizar no corresponde al tipo de rating del torneo');
+    }
+
+    const ids = [...new Set(datos.cambios.map(c => c.idJugador))];
+    const inscritos = await prisma.inscripcion.findMany({
+        where: { idTorneo, idJugador: { in: ids }, estado: { not: 'cancelado' } },
+        select: { idJugador: true },
+    });
+    const ajenos = ids.length - new Set(inscritos.map(i => i.idJugador)).size;
+    if (ajenos > 0) {
+        throw new ValidationError(`${ajenos} jugador(es) no tienen una inscripción vigente en este torneo; no se actualizó ningún rating`);
+    }
+
+    return actualizarRatingsMasivo(datos);
 };
 
 /** Escribe un mismo campo de rating en muchos jugadores, por lotes y dentro de transacciones. */

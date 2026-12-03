@@ -42,6 +42,9 @@ router.post  ('/:id/categorias',               verificarAccesoTorneo(), ctrl.asi
 router.put   ('/:id/categorias/:idCategoria',  verificarAccesoTorneo(), ctrl.actualizarCategoria);
 router.delete('/:id/categorias/:idCategoria',  verificarAccesoTorneo(), ctrl.desasignarCategoria);
 
+// ── Ratings desde las listas (adminGral o adminTorneo asignado) ──
+router.post  ('/:id/ratings',                  cualquierAdmin, verificarAccesoTorneo(), ctrl.actualizarRatings);
+
 // ── Patrocinadores ────────────────────────────────────────────
 router.get   ('/:id/patrocinadores',                 soloAdminGral, ctrl.listarPatrocinadores);
 router.post  ('/:id/patrocinadores',                 soloAdminGral, ctrl.asignarPatrocinador);
