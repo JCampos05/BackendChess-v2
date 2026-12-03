@@ -141,6 +141,19 @@ const idDesdeToken = (token?: string): number | undefined => {
     return id;
 };
 
+/** Datos comunes (torneo y liga) de la respuesta pública de una inscripción recién creada. */
+const datosPublicosComprobante = (i: {
+    folio: string | null;
+    codigo_verificacion: string | null;
+    fecha_inscripcion: Date | null;
+    jugador: { nombre: string; apellido1: string; apellido2?: string | null };
+}) => ({
+    folio: i.folio,
+    codigo_verificacion: i.codigo_verificacion,
+    fecha_inscripcion: i.fecha_inscripcion,
+    jugador: { nombre: i.jugador.nombre, apellido1: i.jugador.apellido1, apellido2: i.jugador.apellido2 ?? null },
+});
+
 // ── Crear inscripción pública ─────────────────────────────────
 // Reusa inscribirEnTorneo (cierre por categoría/torneo, cupo, duplicado
 // exacto y por nombre, validación de edad) forzando que el pago NUNCA
@@ -154,12 +167,18 @@ export const inscribirPublico = async (datos: InscribirPublicoDto & { tokenJugad
     // Con un registro existente elegido, el formulario público NO modifica sus datos guardados
     // (teléfono, fecha de nacimiento): cualquier corrección la hace un administrador.
     if (idJugador) { delete resto.telefono; delete resto.fecha_nacimiento; }
-    return inscribirEnTorneo({
+    const i = await inscribirEnTorneo({
         ...resto,
         idJugador,
         pago_confirmado: false,
         monto_pagado: 0,
     });
+    // Sin sesión solo se devuelve lo que necesita el comprobante: ningún id numérico.
+    return {
+        ...datosPublicosComprobante(i),
+        torneo: { nombre: i.torneo.nombre, fecha: i.torneo.fecha, lugar: i.torneo.lugar, hora_inicio: i.torneo.hora_inicio },
+        categoria: i.categoria ? { nombre: i.categoria.nombre } : null,
+    };
 };
 
 // ── Ligas públicas ────────────────────────────────────────────
@@ -222,10 +241,15 @@ export const inscribirPublicoLiga = async (datos: InscribirPublicoLigaPayload & 
     // Con un registro existente elegido, el formulario público NO modifica sus datos guardados
     // (teléfono, fecha de nacimiento): cualquier corrección la hace un administrador.
     if (idJugador) { delete resto.telefono; delete resto.fecha_nacimiento; }
-    return inscribirEnLiga({
+    const i = await inscribirEnLiga({
         ...resto,
         idJugador,
         pago_confirmado: false,
         monto_pagado: 0,
     });
+    return {
+        ...datosPublicosComprobante(i),
+        liga: { nombre: i.liga.nombre, fecha_inicio: i.liga.fecha_inicio, lugar: i.liga.lugar },
+        grupo: { nombre: i.grupo.nombre },
+    };
 };
