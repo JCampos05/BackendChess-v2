@@ -8,6 +8,7 @@ import {
 } from '../validations/jugador.validations';
 import * as jugadorService from '../services/jugador.service';
 import { idDeToken } from '../utils/token-publico';
+import { jugadoresDeSusTorneos } from '../middleware/jugador-admin.middleware';
 
 // GET /api/jugadores
 export const listar = async (
@@ -17,7 +18,9 @@ export const listar = async (
 ): Promise<void> => {
     try {
         const filtros   = filtrosJugadorSchema.parse(req.query);
-        const resultado = await jugadorService.listarJugadores(filtros);
+        // El admin de torneo solo lista jugadores inscritos en sus torneos
+        const alcance = req.usuario!.rol === 'adminTorneo' ? jugadoresDeSusTorneos(req.usuario!.idUsuario) : undefined;
+        const resultado = await jugadorService.listarJugadores(filtros, alcance);
         res.json({ ok: true, ...resultado });
     } catch (err) {
         next(err);

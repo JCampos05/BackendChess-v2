@@ -125,6 +125,7 @@ export const listarTodosTorneos = async (
         const resultado = await torneoService.listarTorneos({
             pagina:  1,
             limite:  1000,
+            estadoIn: ESTADOS_PUBLICOS,
         });
         res.json({ ok: true, data: resultado.items, total: resultado.total });
     } catch (err) { next(err); }

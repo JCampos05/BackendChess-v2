@@ -267,9 +267,13 @@ export const updateEstadistica = async (
     });
     if (!existe) throw new NotFoundError('Estadística no encontrada');
 
+    // El cuerpo llega tal cual del cliente: solo se copian los marcadores, nunca idTorneo/idJugador/idTorneoCategoria
+    // (cambiarlos movería la fila a un torneo sobre el que el admin no tiene permiso).
+    const { puntos, partidas_jugadas, victorias, empates, derrotas, posicion_actual } = datos;
+
     return prisma.estadisticaTorneo.update({
         where: { idEstadistica },
-        data: { ...datos, fecha_actualizacion: new Date() },
+        data: { puntos, partidas_jugadas, victorias, empates, derrotas, posicion_actual, fecha_actualizacion: new Date() },
         include: INCLUDE_COMPLETO,
     });
 };

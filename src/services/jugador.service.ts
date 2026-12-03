@@ -16,12 +16,14 @@ import { cargarCatalogoRitmos, claseDeRitmoPorNombre, obtenerUmbrales } from './
 // ── Listado ──────────────────────────────────────────────────
 
 export const listarJugadores = async (
-    filtros: FiltrosJugadorDto
+    filtros: FiltrosJugadorDto,
+    alcance?: Prisma.JugadorWhereInput
 ): Promise<PaginatedResult<unknown>> => {
     const { nombre, estado, idCategoria, pagina, limite } = filtros;
     const skip = (pagina - 1) * limite;
 
     const where: Prisma.JugadorWhereInput = {
+        ...alcance,
         ...(estado && { estado }),
         ...(idCategoria && { idCategoria }),
         ...(nombre && {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { soloAdminGral, cualquierAdmin } from '../middleware/roles.middleware';
+import { verificarAccesoJugador } from '../middleware/jugador-admin.middleware';
 import * as jugadorController from '../controllers/jugador.controller';
 
 const router = Router();
@@ -31,10 +32,10 @@ router.post('/ratings/masivo', authMiddleware, soloAdminGral, jugadorController.
 router.get('/', authMiddleware, cualquierAdmin, jugadorController.listar);
 
 // GET /api/jugadores/:id/stats — historial del jugador para gestión (solo administradores)
-router.get('/:id/stats', authMiddleware, cualquierAdmin, jugadorController.obtenerEstadisticasAdmin);
+router.get('/:id/stats', authMiddleware, cualquierAdmin, verificarAccesoJugador, jugadorController.obtenerEstadisticasAdmin);
 
 // GET /api/jugadores/:id
-router.get('/:id', authMiddleware, cualquierAdmin, jugadorController.obtenerUno);
+router.get('/:id', authMiddleware, cualquierAdmin, verificarAccesoJugador, jugadorController.obtenerUno);
 
 // POST /api/jugadores — alta directa (permite fijar ratings). La inscripción pública no pasa por aquí.
 router.post('/', authMiddleware, soloAdminGral, jugadorController.crear);
@@ -42,13 +43,13 @@ router.post('/', authMiddleware, soloAdminGral, jugadorController.crear);
 // ── Solo admins ───────────────────────────────────────────────
 
 // PATCH /api/jugadores/:id
-router.patch('/:id', authMiddleware, cualquierAdmin, jugadorController.actualizar);
+router.patch('/:id', authMiddleware, cualquierAdmin, verificarAccesoJugador, jugadorController.actualizar);
 
 // PATCH /api/jugadores/:id/estado
 router.patch('/:id/estado', authMiddleware, soloAdminGral, jugadorController.cambiarEstado);
 
 // PATCH /api/jugadores/:id/confirmar-pago
-router.patch('/:id/confirmar-pago', authMiddleware, cualquierAdmin, jugadorController.confirmarPago);
+router.patch('/:id/confirmar-pago', authMiddleware, soloAdminGral, jugadorController.confirmarPago);
 
 // GET /api/jugadores/:id/elegibilidad?idTorneo=&idCategoria=
 router.get('/:id/elegibilidad', authMiddleware, soloAdminGral, jugadorController.verificarElegibilidad);

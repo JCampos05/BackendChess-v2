@@ -2,6 +2,11 @@ import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../../types';
 import * as sesionesService from '../../services/security/sesiones-activas.service';
 
+// El token de una sesión permite actuar como su dueño: nunca se devuelve el de otra sesión.
+// El de la sesión que consulta sí (ya lo tiene) porque el panel lo usa para marcar "esta sesión".
+const sinTokensAjenos = <T extends { token: string | null }>(sesiones: T[], tokenActual?: string) =>
+    sesiones.map(({ token, ...resto }) => ({ ...resto, ...(token === tokenActual && { token }) }));
+
 // GET /api/sesiones/activas
 export const getActivas = async (
     req: AuthRequest,
@@ -10,7 +15,7 @@ export const getActivas = async (
 ): Promise<void> => {
     try {
         const sesiones = await sesionesService.obtenerActivas();
-        res.json({ ok: true, data: sesiones, total: sesiones.length });
+        res.json({ ok: true, data: sinTokensAjenos(sesiones, req.token), total: sesiones.length });
     } catch (err) {
         next(err);
     }
@@ -29,7 +34,7 @@ export const getByUsuario = async (
             return;
         }
         const sesiones = await sesionesService.obtenerPorUsuario(idUsuario);
-        res.json({ ok: true, data: sesiones, total: sesiones.length });
+        res.json({ ok: true, data: sinTokensAjenos(sesiones, req.token), total: sesiones.length });
     } catch (err) {
         next(err);
     }
