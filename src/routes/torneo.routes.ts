@@ -9,6 +9,7 @@ const router = Router();
 // ── Públicas — sin autenticación ─────────────────────────────
 // El frontend público usa estas rutas para la landing
 router.get('/publicos', ctrl.listarTorneosPublicos);
+router.get('/anunciados', ctrl.listarTorneosAnunciados);
 router.get('/activos', ctrl.listarTorneosActivos);
 router.get('/proximos', ctrl.listarTorneosProximos);
 router.get('/todos', ctrl.listarTodosTorneos);
@@ -27,6 +28,7 @@ router.get('/:id', cualquierAdmin, verificarAccesoTorneo(), ctrl.obtenerTorneo);
 
 // ── CRUD exclusivo adminGral ──────────────────────────────────
 router.post  ('/',    soloAdminGral, ctrl.crearTorneo);
+router.post  ('/anunciar', soloAdminGral, ctrl.anunciarTorneo);
 router.put   ('/:id', soloAdminGral, ctrl.actualizarTorneo);
 router.delete('/:id', soloAdminGral, ctrl.eliminarTorneo);
 

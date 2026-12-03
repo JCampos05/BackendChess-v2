@@ -395,7 +395,7 @@ model Torneo {
   hora_fin             String?        @db.VarChar(8)
 
   // Estado del torneo con flujo definido:
-  // borrador → publicado → en_curso → finalizado
+  // borrador → publicado → en_curso → finalizado   (anunciado → publicado)
   //                ↓
   //            cancelado
   estado               EstadoTorneo   @default(borrador)
@@ -865,6 +865,8 @@ enum EstadoTorneo {
   en_curso
   finalizado
   cancelado
+  // Confirmado solo con nombre y fecha: se anuncia en la landing, sin inscripciones. Estado previo a publicarse.
+  anunciado
 }
 
 enum TipoValidacionEdad {

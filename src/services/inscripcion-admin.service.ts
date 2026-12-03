@@ -158,6 +158,7 @@ export const inscribirEnTorneo = async (datos: InscribirEnTorneoDto) => {
         prisma.categoria.findUnique({ where: { idCategoria: datos.idCategoria } }),
     ]);
     if (!torneo) throw new NotFoundError('Torneo no encontrado');
+    if (torneo.estado === 'anunciado') throw new ConflictError('El torneo solo está anunciado: todavía no admite inscripciones');
     if (!categoria) throw new NotFoundError('Categoría no encontrada');
 
     // Verificar que la categoría esté asignada y activa en el torneo

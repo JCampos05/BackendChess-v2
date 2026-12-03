@@ -6,6 +6,7 @@ import { cierreAFecha, inscripcionesCerradas } from '../utils/fecha.utils';
 import {
     CrearTorneoDto,
     ActualizarTorneoDto,
+    AnunciarTorneoDto,
     CambiarEstadoDto,
     FiltrosTorneoDto,
     AsignarCategoriaDto,
@@ -226,6 +227,45 @@ export const crearTorneo = async (datos: CrearTorneoDto) => {
     });
 };
 
+/**
+ * Torneo "anunciado": confirmado solo con nombre y fecha. `lugar` y `direccion` son NOT NULL en la tabla,
+ * así que quedan vacíos hasta que se completen (se exigen para publicar).
+ */
+export const anunciarTorneo = async (datos: AnunciarTorneoDto) => {
+    const slug = await generarSlugUnico(
+        datos.nombre,
+        async (s) => (await prisma.torneo.count({ where: { slug: s } })) > 0
+    );
+
+    return prisma.torneo.create({
+        data: {
+            nombre:              datos.nombre,
+            slug,
+            lugar:               '',
+            direccion:           '',
+            fecha:               new Date(`${datos.fecha}T00:00:00`),
+            estado:              'anunciado',
+            es_actual:           false,
+            activo:              true,
+            fecha_creacion:      new Date(),
+            fecha_actualizacion: new Date(),
+        },
+        include: INCLUDE_DETALLE,
+    });
+};
+
+/** Anuncios visibles en la landing: solo nombre y fecha, sin ids ni datos internos. */
+export const listarAnunciadosPublicos = async () => {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    return prisma.torneo.findMany({
+        where:   { estado: 'anunciado', activo: true, fecha: { gte: hoy } },
+        orderBy: { fecha: 'asc' },
+        take:    10,
+        select:  { nombre: true, fecha: true },
+    });
+};
+
 export const actualizarTorneo = async (
     idTorneo: number,
     datos: ActualizarTorneoDto
@@ -280,8 +320,8 @@ export const actualizarTorneo = async (
 
 export const eliminarTorneo = async (idTorneo: number) => {
     const torneo = await _verificarExiste(idTorneo);
-    if (torneo.estado !== 'borrador')
-        throw new ForbiddenError('Solo se pueden eliminar torneos en estado borrador');
+    if (torneo.estado !== 'borrador' && torneo.estado !== 'anunciado')
+        throw new ForbiddenError('Solo se pueden eliminar torneos anunciados o en borrador');
     await prisma.torneo.delete({ where: { idTorneo } });
     return { eliminado: true };
 };
@@ -289,6 +329,7 @@ export const eliminarTorneo = async (idTorneo: number) => {
 // ── Estado ───────────────────────────────────────────────────
 
 const TRANSICIONES: Record<string, string[]> = {
+    anunciado:  ['publicado', 'cancelado'],
     borrador:   ['publicado', 'cancelado'],
     publicado:  ['en_curso',  'cancelado'],
     en_curso:   ['finalizado','cancelado'],
@@ -305,6 +346,13 @@ export const cambiarEstado = async (idTorneo: number, datos: CambiarEstadoDto) =
             `No se puede pasar de '${torneo.estado}' a '${datos.estado}'. ` +
             `Transiciones válidas: [${permitidos.join(', ') || 'ninguna'}]`
         );
+    }
+
+    // Un anuncio nace sin lugar ni categorías: no puede publicarse hasta completarlos.
+    if (torneo.estado === 'anunciado' && datos.estado === 'publicado') {
+        const categorias = await prisma.torneoCategoria.count({ where: { idTorneo, activo: true } });
+        if (!torneo.lugar || !torneo.direccion || categorias === 0)
+            throw new ConflictError('Completa lugar, dirección y al menos una categoría antes de publicar');
     }
 
     return prisma.torneo.update({
@@ -607,7 +655,7 @@ export const removerAdmin = async (idTorneo: number, idUsuario: number) => {
 const _verificarExiste = async (idTorneo: number) => {
     const t = await prisma.torneo.findUnique({
         where:  { idTorneo },
-        select: { idTorneo: true, estado: true, activo: true, es_actual: true, nombre: true, slug: true },
+        select: { idTorneo: true, estado: true, activo: true, es_actual: true, nombre: true, slug: true, lugar: true, direccion: true },
     });
     if (!t) throw new NotFoundError('Torneo no encontrado');
     return t;

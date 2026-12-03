@@ -6,6 +6,7 @@ import { clasificarCategoriasDeTorneo } from '../services/ritmo-rating-config.se
 import {
     crearTorneoSchema,
     actualizarTorneoSchema,
+    anunciarTorneoSchema,
     cambiarEstadoSchema,
     filtrosTorneoSchema,
     asignarCategoriaSchema,
@@ -48,6 +49,27 @@ export const listarTorneosPublicos = async (
         });
         const data = await torneoService.anexarInfoCupoPublico(resultado.items as any[]);
         res.json({ ok: true, data, total: resultado.total });
+    } catch (err) { next(err); }
+};
+
+// GET /api/torneos/anunciados
+// Torneos confirmados pero aún sin publicar: solo nombre y fecha, para la landing
+export const listarTorneosAnunciados = async (
+    _req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        res.json({ ok: true, data: await torneoService.listarAnunciadosPublicos() });
+    } catch (err) { next(err); }
+};
+
+// POST /api/torneos/anunciar — adminGral
+export const anunciarTorneo = async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+        const parsed = anunciarTorneoSchema.safeParse(req.body);
+        if (!parsed.success) return zodFail(res, parsed.error);
+        res.status(201).json({ ok: true, data: await torneoService.anunciarTorneo(parsed.data) });
     } catch (err) { next(err); }
 };
 

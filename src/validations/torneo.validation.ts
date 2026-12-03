@@ -26,6 +26,12 @@ export const crearTorneoSchema = z.object({
 
 export const actualizarTorneoSchema = crearTorneoSchema.partial();
 
+/** Anuncio de un torneo confirmado: solo se exige nombre y fecha. */
+export const anunciarTorneoSchema = z.object({
+    nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(255),
+    fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD'),
+});
+
 export const cambiarEstadoSchema = z.object({
     estado: z.enum(['borrador', 'publicado', 'en_curso', 'finalizado', 'cancelado']),
     notas: z.string().optional(),
@@ -35,7 +41,7 @@ export const filtrosTorneoSchema = z.object({
     pagina: z.coerce.number().int().min(1).default(1),
     limite: z.coerce.number().int().min(1).max(100).default(20),
     activo: z.coerce.boolean().optional(),
-    estado: z.enum(['borrador', 'publicado', 'en_curso', 'finalizado', 'cancelado']).optional(),
+    estado: z.enum(['anunciado', 'borrador', 'publicado', 'en_curso', 'finalizado', 'cancelado']).optional(),
     es_actual: z.coerce.boolean().optional(),
     soloConCategorias: z.coerce.boolean().optional(),
 });
@@ -65,6 +71,7 @@ export const asignarAdminSchema = z.object({
 
 export type CrearTorneoDto = z.infer<typeof crearTorneoSchema>;
 export type ActualizarTorneoDto = z.infer<typeof actualizarTorneoSchema>;
+export type AnunciarTorneoDto = z.infer<typeof anunciarTorneoSchema>;
 export type CambiarEstadoDto = z.infer<typeof cambiarEstadoSchema>;
 export type FiltrosTorneoDto = z.infer<typeof filtrosTorneoSchema>;
 export type AsignarCategoriaDto = z.infer<typeof asignarCategoriaSchema>;
