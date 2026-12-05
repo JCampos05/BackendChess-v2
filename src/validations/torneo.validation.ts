@@ -12,6 +12,7 @@ export const crearTorneoSchema = z.object({
     rondas: z.number().int().min(1).max(20).default(5),
     cupo_maximo: z.number().int().positive().optional().nullable(),
     notas: z.string().optional().nullable(),
+    notas_importantes: z.string().trim().max(500, 'Las notas importantes admiten hasta 500 caracteres').optional().nullable(),
     // Acepta tanto datetime-local del navegador (sin segundos/offset) como ISO completo
     cierre_inscripciones: z.string().regex(
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/,

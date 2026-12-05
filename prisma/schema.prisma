@@ -412,6 +412,8 @@ model Torneo {
   es_actual            Boolean        @default(true)
 
   notas                String?        @db.Text
+  // Avisos destacados: se muestran al inicio del detalle del torneo en la landing
+  notas_importantes    String?        @db.VarChar(500)
   rondas               Int            @default(5)
 
   // Qué rating usa este torneo (se muestra en inscripciones, listas y mesas, y ordena los emparejamientos).

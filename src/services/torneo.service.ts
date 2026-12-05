@@ -210,6 +210,7 @@ export const crearTorneo = async (datos: CrearTorneoDto) => {
             tipo_rating:          datos.tipo_rating,
             cupo_maximo:          datos.cupo_maximo ?? null,
             notas:                datos.notas,
+            notas_importantes:    datos.notas_importantes || null,
             cierre_inscripciones: datos.cierre_inscripciones
                 ? cierreAFecha(datos.cierre_inscripciones)
                 : undefined,
@@ -298,6 +299,7 @@ export const actualizarTorneo = async (
             ...(datos.tipo_rating  !== undefined && { tipo_rating:  datos.tipo_rating }),
             ...(datos.cupo_maximo  !== undefined && { cupo_maximo:  datos.cupo_maximo }),
             ...(datos.notas        !== undefined && { notas:        datos.notas }),
+            ...(datos.notas_importantes !== undefined && { notas_importantes: datos.notas_importantes || null }),
             ...(datos.cierre_inscripciones !== undefined && {
                 cierre_inscripciones: cierreAFecha(datos.cierre_inscripciones),
             }),
