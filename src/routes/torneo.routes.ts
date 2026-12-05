@@ -3,6 +3,7 @@ import { authMiddleware } from '../middleware/auth.middleware';
 import { soloAdminGral, cualquierAdmin } from '../middleware/roles.middleware';
 import { verificarAccesoTorneo, verificarAccesoTorneoResuelto, resolverIdTorneoDesdeSlug } from '../middleware/torneo-admin.middleware';
 import * as ctrl from '../controllers/torneo.controller';
+import * as premios from '../controllers/premio.controller';
 
 const router = Router();
 
@@ -44,6 +45,14 @@ router.delete('/:id/categorias/:idCategoria',  verificarAccesoTorneo(), ctrl.des
 
 // ── Ratings desde las listas (adminGral o adminTorneo asignado) ──
 router.post  ('/:id/ratings',                  cualquierAdmin, verificarAccesoTorneo(), ctrl.actualizarRatings);
+
+// ── Premios: ambos roles consultan y registran la entrega; autorizar, cambiar ganador y revertir es de adminGral ──
+router.get   ('/:id/premios',                                      cualquierAdmin, verificarAccesoTorneo(), premios.reporte);
+router.post  ('/:id/premios/autorizar',                            soloAdminGral, premios.autorizar);
+router.put   ('/:id/premios/:idTorneoCategoria/:lugar/ganador',    soloAdminGral, premios.cambiarGanador);
+router.delete('/:id/premios/:idTorneoCategoria/:lugar/ganador',    soloAdminGral, premios.restaurarGanador);
+router.post  ('/:id/premios/:idTorneoCategoria/:lugar/entregar',   cualquierAdmin, verificarAccesoTorneo(), premios.entregar);
+router.post  ('/:id/premios/:idTorneoCategoria/:lugar/revertir',   soloAdminGral, premios.revertir);
 
 // ── Patrocinadores ────────────────────────────────────────────
 router.get   ('/:id/patrocinadores',                 soloAdminGral, ctrl.listarPatrocinadores);

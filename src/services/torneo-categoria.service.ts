@@ -137,6 +137,12 @@ export async function deleteTorneoCategoria(idTorneo: number, idCategoria: numbe
         where: { idTorneo_idCategoria: { idTorneo, idCategoria } },
     });
     if (!tc) throw new NotFoundError('Configuración no encontrada');
+    // Borrar la categoría arrastraría el registro de premios autorizados o entregados
+    const premiosCerrados = await prisma.premioTorneo.count({
+        where: { idTorneoCategoria: tc.idTorneoCat, estado: { not: 'pendiente' } },
+    });
+    if (premiosCerrados > 0)
+        throw new ValidationError('La categoría tiene premios autorizados: desactívala en lugar de eliminarla');
     await prisma.torneoCategoria.delete({ where: { idTorneoCat: tc.idTorneoCat } });
 }
 

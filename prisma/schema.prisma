@@ -362,6 +362,8 @@ model Jugador {
   historial_emp_liga_j2     HistorialEmparejamientoLiga[]  @relation("Jugador2HistorialLiga")
 
   // CONSTRAINT ÚNICO: evita duplicados por nombre completo + fecha de nacimiento
+  premios_torneo      PremioTorneo[]
+
   @@unique([nombre, apellido1, apellido2, fecha_nacimiento], name: "unique_jugador_identidad")
   @@index([apellido1, nombre])
   @@index([idCategoria])
@@ -442,6 +444,7 @@ model Torneo {
   inscripciones        Inscripcion[]
   patrocinadores       TorneoPatrocinador[]
   admins_asignados     UsuarioTorneo[]
+  premios_torneo      PremioTorneo[]
 
   @@index([fecha])
   @@index([activo])
@@ -476,6 +479,7 @@ model TorneoCategoria {
   rondas_torneo       Ronda[]
   estadisticas        EstadisticaTorneo[]
   historial_emp       HistorialEmparejamiento[]
+  premios_torneo      PremioTorneo[]
 
   @@unique([idTorneo, idCategoria])
   @@index([idTorneo])
@@ -533,6 +537,47 @@ model Inscripcion {
   @@index([estado])
   @@index([pago_confirmado])
   @@map("inscripciones")
+}
+
+// ============================================================
+// PREMIOS (seguimiento de autorización y entrega)
+// ============================================================
+
+// Los premios se CONFIGURAN en torneo_categorias.premios. Aquí solo hay fila cuando alguien actuó sobre un
+// lugar (ganador cambiado a mano, autorizado o entregado); lo demás se calcula del ranking final.
+// Al autorizar se copian premio, monto y nombre del ganador: cambios posteriores no alteran lo autorizado.
+model PremioTorneo {
+  idPremio            Int          @id @default(autoincrement())
+  idTorneo            Int
+  idTorneoCategoria   Int
+  lugar               Int
+  idJugador           Int?
+  nombre_ganador      String?      @db.VarChar(255)
+  descripcion         String       @db.VarChar(255)
+  monto               Decimal      @default(0.00) @db.Decimal(10, 2)
+  estado              EstadoPremio @default(pendiente)
+  ganador_manual      Boolean      @default(false)
+  nota                String?      @db.VarChar(500)
+  idAdminAutorizo     Int?
+  fecha_autorizacion  DateTime?
+  idAdminEntrego      Int?
+  fecha_entrega       DateTime?
+  fecha_actualizacion DateTime?    @updatedAt
+
+  torneo              Torneo          @relation(fields: [idTorneo], references: [idTorneo], onDelete: Cascade, onUpdate: Cascade)
+  torneo_categoria    TorneoCategoria @relation(fields: [idTorneoCategoria], references: [idTorneoCat], onDelete: Cascade, onUpdate: Cascade)
+  jugador             Jugador?        @relation(fields: [idJugador], references: [idJugador], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([idTorneoCategoria, lugar])
+  @@index([idTorneo])
+  @@index([idJugador])
+  @@map("premios_torneo")
+}
+
+enum EstadoPremio {
+  pendiente
+  autorizado
+  entregado
 }
 
 // ============================================================
