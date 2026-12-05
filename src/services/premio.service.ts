@@ -43,6 +43,30 @@ export interface ReferenciaPremio {
 
 // ── Utilidades ───────────────────────────────────────────────
 
+const aNumero = (texto: string) => Number(texto.replace(/,/g, ''));
+
+/** Nombre que el panel pone por defecto a un lugar ("Primer Lugar", "4° Lugar"): repite la columna Lugar. */
+const NOMBRE_GENERICO = /^(primer|segundo|tercer|cuarto|quinto|sexto|s[eé]ptimo|octavo|noveno|d[eé]cimo|(lugar )?\d+ *[°º.]?)( lugar)?$/i;
+
+/**
+ * Interpreta un premio guardado como "<premio> - <nombre del lugar>". El campo de premio del panel es texto
+ * libre ("1500", "$ 3,000+ Trofeo", "Medalla"):
+ *  - solo una cantidad: es el monto y el nombre del lugar describe el premio;
+ *  - texto: describe el premio, y el monto es la cantidad con "$" (o la inicial seguida de "+"), si la hay.
+ */
+const parsearTexto = (valor: string) => {
+    const corte = valor.indexOf(' - ');
+    const premio = (corte >= 0 ? valor.slice(0, corte) : valor).trim();
+    const nombre = corte >= 0 ? valor.slice(corte + 3).trim() : '';
+
+    if (/^\$?\s*\d[\d,]*(\.\d+)?$/.test(premio))
+        return { monto: aNumero(premio.replace(/[$\s]/g, '')), descripcion: nombre };
+
+    const cantidad = premio.match(/\$\s*(\d[\d,]*(?:\.\d+)?)/) ?? premio.match(/^(\d[\d,]*(?:\.\d+)?)\s*\+/);
+    const descripcion = [premio, NOMBRE_GENERICO.test(nombre) ? '' : nombre].filter(Boolean).join(' - ');
+    return { monto: cantidad ? aNumero(cantidad[1]) : 0, descripcion };
+};
+
 /**
  * Lee el JSON de premios de una categoría. El panel guarda `{"1": "1500 - Primer Lugar"}`;
  * se admite también la forma `{"1": {"descripcion": "...", "monto": 1500}}`.
@@ -57,14 +81,7 @@ export const parsearPremios = (premios: Prisma.JsonValue | null): PremioConfigur
             let monto = 0;
 
             if (typeof valor === 'string') {
-                const corte = valor.indexOf(' - ');
-                const posibleMonto = Number((corte >= 0 ? valor.slice(0, corte) : valor).replace(/[$,\s]/g, ''));
-                if (corte >= 0 && Number.isFinite(posibleMonto)) {
-                    monto = posibleMonto;
-                    descripcion = valor.slice(corte + 3);
-                } else {
-                    descripcion = valor;
-                }
+                ({ descripcion, monto } = parsearTexto(valor));
             } else if (valor && typeof valor === 'object' && !Array.isArray(valor)) {
                 descripcion = String(valor.descripcion ?? '');
                 monto = Number(valor.monto) || 0;
