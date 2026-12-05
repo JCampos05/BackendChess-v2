@@ -107,7 +107,7 @@ export const obtenerReporte = async (idTorneo: number) => {
     });
     if (!torneo) throw new NotFoundError('Torneo no encontrado');
 
-    const [categorias, estadisticas, guardados] = await Promise.all([
+    const [categorias, estadisticas, guardados, rondasAbiertas] = await Promise.all([
         prisma.torneoCategoria.findMany({
             where: { idTorneo },
             select: { idTorneoCat: true, premios: true, activo: true, categoria: { select: { nombre: true } } },
@@ -119,6 +119,7 @@ export const obtenerReporte = async (idTorneo: number) => {
             orderBy: { posicion_actual: 'asc' },
         }),
         prisma.premioTorneo.findMany({ where: { idTorneo }, include: { jugador: { select: SELECT_NOMBRE } } }),
+        prisma.ronda.findMany({ where: { idTorneo, estado: { not: 'finalizada' } }, select: { idTorneoCategoria: true } }),
     ]);
 
     // Los usuarios del panel no tienen nombre: se identifican por su teléfono de acceso
@@ -171,6 +172,9 @@ export const obtenerReporte = async (idTorneo: number) => {
             idTorneoCategoria: tc.idTorneoCat,
             nombre: tc.categoria.nombre,
             hayRanking: ranking.length > 0,
+            // Cada categoría puede terminar antes que el resto: su ranking final cargado basta para autorizar
+            autorizable: torneo.estado !== 'cancelado' && (torneo.estado === 'finalizado' || ranking.length > 0),
+            rondasSinFinalizar: rondasAbiertas.filter((r) => r.idTorneoCategoria === tc.idTorneoCat).length,
             candidatos: ranking.map((e) => ({
                 idJugador: e.jugador.idJugador,
                 nombre: nombreCompleto(e.jugador),
@@ -244,9 +248,6 @@ export const autorizar = async (
     solicitados: (ReferenciaPremio & { idJugador: number })[]
 ) => {
     const reporte = await obtenerReporte(idTorneo);
-    if (reporte.torneo.estado !== 'finalizado')
-        throw new ValidationError('Los premios solo se pueden autorizar cuando el torneo está finalizado');
-
     // Jugadores que ya tienen un premio autorizado o entregado, por categoría (incluye lo que viene en esta petición)
     const premiados = new Set<string>();
     for (const c of reporte.categorias) {
@@ -259,6 +260,8 @@ export const autorizar = async (
     const validados = solicitados.map((ref) => {
         const { categoria, premio } = buscarPremio(reporte, ref);
         const etiqueta = `${categoria.nombre}, lugar ${ref.lugar}`;
+        if (!categoria.autorizable)
+            throw new ValidationError(`${etiqueta}: carga el ranking final de la categoría o finaliza el torneo para autorizar`);
         if (premio.estado !== 'pendiente') throw new ConflictError(`${etiqueta}: el premio ya estaba autorizado`);
         if (!premio.ganador?.idJugador) throw new ValidationError(`${etiqueta}: no hay ganador`);
         // El ranking pudo recargarse mientras el admin revisaba: no se autoriza un ganador distinto al que vio
