@@ -319,6 +319,8 @@ export const actualizarMesaFlat = async (idMesaLiga: number, datos: ActualizarMe
             ...(datos.idJugadorNegro  !== undefined && { idJugadorNegro:  datos.idJugadorNegro }),
             ...(datos.estado          !== undefined && { estado:          datos.estado }),
             ...(datos.notas           !== undefined && { notas:           datos.notas }),
+            ...(datos.ilegalesBlanco  !== undefined && { ilegalesBlanco:  datos.ilegalesBlanco }),
+            ...(datos.ilegalesNegro   !== undefined && { ilegalesNegro:   datos.ilegalesNegro }),
         },
         include: INCLUDE_MESA,
     });

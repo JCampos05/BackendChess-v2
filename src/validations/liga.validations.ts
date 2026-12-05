@@ -141,6 +141,8 @@ export const crearMesaLigaSchema = z.object({
 
 export const actualizarMesaLigaSchema = z.object({
     numeroMesa:      z.number().int().positive().optional(),
+    ilegalesBlanco:  z.number().int().min(0).optional(),
+    ilegalesNegro:   z.number().int().min(0).optional(),
     idJugadorBlanco: z.number().int().positive().optional(),
     idJugadorNegro:  z.number().int().positive().optional(),
     estado:          z.enum(['pendiente', 'finalizada']).optional(),
