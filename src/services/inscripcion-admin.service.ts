@@ -364,6 +364,7 @@ export const getEventosActivos = async () => {
                 fecha: true,
                 hora_inicio: true,
                 hora_fin: true,
+                notas_importantes: true,
                 torneo_categorias: {
                     where: { activo: true },
                     select: {
@@ -398,6 +399,7 @@ export const getEventosActivos = async () => {
             nombre: t.nombre ?? `${t.lugar} - ${new Date(t.fecha).toLocaleDateString('es-MX')}`,
             lugar: t.lugar,
             fecha: t.fecha,
+            notas_importantes: t.notas_importantes,
             categorias: t.torneo_categorias,
         })),
         ligas: ligas.map((l) => ({
