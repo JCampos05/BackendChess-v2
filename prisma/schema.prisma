@@ -38,7 +38,6 @@ model ZonaHoraria {
 
   // Relaciones
   config_gral     ConfigGral[]
-  torneos         Torneo[]
 
   @@index([nombreZona])
   @@map("zonas_horaria")
@@ -426,10 +425,6 @@ model Torneo {
   consecutivo_inscripciones Int       @default(0)
   cierre_inscripciones DateTime?
 
-  // Zona horaria específica del torneo (hereda de config_gral si es null)
-  idZonaHoraria        Int?           @db.UnsignedTinyInt
-  zona_horaria         ZonaHoraria?   @relation(fields: [idZonaHoraria], references: [idZonaHoraria], onDelete: SetNull, onUpdate: Cascade)
-
   // Sistema de pago
   idSistemaPago        Int?
   sistema_pago         SistemaPago?   @relation(fields: [idSistemaPago], references: [idSistemaPago], onDelete: SetNull, onUpdate: Cascade)
@@ -452,7 +447,6 @@ model Torneo {
   @@index([activo])
   @@index([es_actual])
   @@index([estado])
-  @@index([idZonaHoraria])
   @@map("torneos")
 }
 

@@ -19,7 +19,6 @@ import { PaginatedResult } from '../types';
 // ── Includes reutilizables ───────────────────────────────────
 
 const INCLUDE_BASE = {
-    zona_horaria:      { select: { nombreZona: true, nombreMostrar: true } },
     sistema_pago:      {
         select: {
             idSistemaPago: true,
@@ -214,7 +213,6 @@ export const crearTorneo = async (datos: CrearTorneoDto) => {
             cierre_inscripciones: datos.cierre_inscripciones
                 ? cierreAFecha(datos.cierre_inscripciones)
                 : undefined,
-            idZonaHoraria:        datos.idZonaHoraria,
             idSistemaPago:        datos.idSistemaPago,
             // Un torneo nace en borrador — nunca puede ser "torneo actual"
             // hasta que se publique (toggleEsActual ya exige ese estado).
@@ -302,11 +300,6 @@ export const actualizarTorneo = async (
             ...(datos.notas_importantes !== undefined && { notas_importantes: datos.notas_importantes || null }),
             ...(datos.cierre_inscripciones !== undefined && {
                 cierre_inscripciones: cierreAFecha(datos.cierre_inscripciones),
-            }),
-            ...(datos.idZonaHoraria !== undefined && {
-                zona_horaria: datos.idZonaHoraria === null
-                    ? { disconnect: true }
-                    : { connect: { idZonaHoraria: datos.idZonaHoraria } },
             }),
             ...(datos.idSistemaPago !== undefined && {
                 sistema_pago: datos.idSistemaPago === null
