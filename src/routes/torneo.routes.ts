@@ -4,6 +4,7 @@ import { soloAdminGral, cualquierAdmin } from '../middleware/roles.middleware';
 import { verificarAccesoTorneo, verificarAccesoTorneoResuelto, resolverIdTorneoDesdeSlug } from '../middleware/torneo-admin.middleware';
 import * as ctrl from '../controllers/torneo.controller';
 import * as premios from '../controllers/premio.controller';
+import * as logos from '../controllers/torneo-logo.controller';
 
 const router = Router();
 
@@ -25,6 +26,13 @@ router.get('/:id/clasificacion-ritmos', cualquierAdmin, ctrl.clasificacionRitmos
 router.get('/',    cualquierAdmin, ctrl.listarTorneos);
 // Debe ir antes de '/:id' — si no, Express interpretaría "slug" como el valor de :id
 router.get('/slug/:slug', cualquierAdmin, verificarAccesoTorneoResuelto(resolverIdTorneoDesdeSlug), ctrl.obtenerTorneoPorSlug);
+// '/logos' antes de '/:id' para que no se lea como un id
+router.get   ('/logos',          soloAdminGral, logos.listar);
+router.post  ('/:id/logo/firma', soloAdminGral, logos.prepararSubida);
+router.put   ('/:id/logo',       soloAdminGral, logos.guardar);
+router.put   ('/:id/logo/enlace', soloAdminGral, logos.guardarEnlace);
+router.delete('/:id/logo',       soloAdminGral, logos.quitar);
+
 router.get('/:id', cualquierAdmin, verificarAccesoTorneo(), ctrl.obtenerTorneo);
 
 // ── CRUD exclusivo adminGral ──────────────────────────────────

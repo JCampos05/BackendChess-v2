@@ -3,6 +3,7 @@ import prisma from '../config/database';
 import { NotFoundError, ConflictError, ForbiddenError } from '../middleware/error.middleware';
 import { generarSlugUnico } from '../utils/slug';
 import { cierreAFecha, inscripcionesCerradas } from '../utils/fecha.utils';
+import { borrarSiNadieLaUsa } from './torneo-logo.service';
 import {
     CrearTorneoDto,
     ActualizarTorneoDto,
@@ -318,6 +319,7 @@ export const eliminarTorneo = async (idTorneo: number) => {
     if (torneo.estado !== 'borrador' && torneo.estado !== 'anunciado')
         throw new ForbiddenError('Solo se pueden eliminar torneos anunciados o en borrador');
     await prisma.torneo.delete({ where: { idTorneo } });
+    if (torneo.logo_public_id) await borrarSiNadieLaUsa(torneo.logo_public_id);
     return { eliminado: true };
 };
 
@@ -650,7 +652,7 @@ export const removerAdmin = async (idTorneo: number, idUsuario: number) => {
 const _verificarExiste = async (idTorneo: number) => {
     const t = await prisma.torneo.findUnique({
         where:  { idTorneo },
-        select: { idTorneo: true, estado: true, activo: true, es_actual: true, nombre: true, slug: true, lugar: true, direccion: true },
+        select: { idTorneo: true, estado: true, activo: true, es_actual: true, nombre: true, slug: true, lugar: true, direccion: true, logo_public_id: true },
     });
     if (!t) throw new NotFoundError('Torneo no encontrado');
     return t;
