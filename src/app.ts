@@ -10,20 +10,27 @@ import { resolverRatingEnRespuestas } from './middleware/rating.middleware';
 
 export const app = express();
 
-// ── Proxy de Render ───────────────────────────────────────────
-// En Render el servidor está detrás de su balanceador: sin esto `req.ip` sería siempre la IP del proxy (compartida
+// ── Proxy (Render, Tailscale Funnel, etc.) ────────────────────
+// Detrás de un proxy inverso: sin esto `req.ip` sería siempre la IP del proxy (compartida
 // por todos los visitantes) y los límites por IP castigarían a todos a la vez. Es el número de proxies de confianza
 // entre el visitante y el servidor; si hiciera falta ajustarlo, se cambia con TRUST_PROXY_HOPS sin tocar código.
 const TRUST_PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS ?? 1);
 app.set('trust proxy', Number.isInteger(TRUST_PROXY_HOPS) && TRUST_PROXY_HOPS >= 0 ? TRUST_PROXY_HOPS : 1);
 
 // ── CORS ──────────────────────────────────────────────────────
+// Dominios adicionales del frontend (por ejemplo uno propio), sin tocar código: CORS_ORIGINS="https://a.com,https://b.com"
+const ORIGENES_EXTRA = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origen) => origen.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
 app.use(cors({
     origin: (origin, callback) => {
         const allowedOrigins: (string | RegExp)[] = [
             /^http:\/\/localhost:\d+$/,
             /^http:\/\/127\.0\.0\.1:\d+$/,
             /^https:\/\/.*\.vercel\.app$/,
+            ...ORIGENES_EXTRA,
         ];
         if (!origin) return callback(null, true);
         const isAllowed = allowedOrigins.some(p =>

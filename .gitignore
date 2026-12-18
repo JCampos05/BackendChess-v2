@@ -13,3 +13,7 @@ BDv1.sql
 /scripts
 /.gitgnore
 prisma/seed-prueba-local.ts
+/.env.docker
+/docker/.env.docker
+/docker/.env.docker.example
+/docker
