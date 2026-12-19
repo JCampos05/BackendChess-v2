@@ -9,6 +9,7 @@ export interface CreatePartidaDto {
     tipo_finalizacion?: TipoFinalizacion | null;
     descripcion_finalizacion?: string | null;
     duracion_minutos?: number | null;
+    aviso_inasistencia?: boolean | null;
 }
 
 export interface UpdatePartidaDto {
@@ -17,9 +18,15 @@ export interface UpdatePartidaDto {
     tipo_finalizacion?: TipoFinalizacion | null;
     descripcion_finalizacion?: string | null;
     duracion_minutos?: number | null;
+    aviso_inasistencia?: boolean | null;
 }
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
+
+/** El aviso de inasistencia solo se guarda en una incomparecencia y debe ser booleano; en otro caso queda null. */
+function avisoInasistenciaValido(tipo: TipoFinalizacion | null | undefined, aviso: unknown): boolean | null {
+    return tipo === 'incomparecencia' && typeof aviso === 'boolean' ? aviso : null;
+}
 
 function parsearPuntos(resultado: string): [number, number] {
     if (resultado === '1-0') return [1, 0];
@@ -156,6 +163,7 @@ export async function createPartida(dto: CreatePartidaDto) {
                 tipo_finalizacion: dto.tipo_finalizacion ?? null,
                 descripcion_finalizacion: dto.descripcion_finalizacion ?? null,
                 duracion_minutos: dto.duracion_minutos ?? null,
+                aviso_inasistencia: avisoInasistenciaValido(dto.tipo_finalizacion, dto.aviso_inasistencia),
                 fecha_finalizacion: new Date(),
             },
         });
@@ -207,6 +215,12 @@ export async function updatePartida(id: number, dto: UpdatePartidaDto) {
                 ...(dto.tipo_finalizacion !== undefined && { tipo_finalizacion: dto.tipo_finalizacion }),
                 ...(dto.descripcion_finalizacion !== undefined && { descripcion_finalizacion: dto.descripcion_finalizacion }),
                 ...(dto.duracion_minutos !== undefined && { duracion_minutos: dto.duracion_minutos }),
+                // El aviso solo aplica a la incomparecencia: si el resultado deja de serlo, se limpia
+                ...((dto.tipo_finalizacion !== undefined || dto.aviso_inasistencia !== undefined) && {
+                    aviso_inasistencia: avisoInasistenciaValido(
+                        dto.tipo_finalizacion !== undefined ? dto.tipo_finalizacion : partida.tipo_finalizacion,
+                        dto.aviso_inasistencia !== undefined ? dto.aviso_inasistencia : partida.aviso_inasistencia),
+                }),
             },
         });
 

@@ -23,6 +23,13 @@ router.get('/torneo/:idTorneo/categoria/:idTorneoCategoria/ronda/:numero/no-pare
     noPareadosCtrl.listar
 );
 
+// GET .../ronda/:numero/bloqueados → jugadores que no pueden ser pareados en la ronda (incomparecencia sin aviso en la anterior)
+router.get('/torneo/:idTorneo/categoria/:idTorneoCategoria/ronda/:numero/bloqueados',
+    authMiddleware, cualquierAdmin,
+    verificarAccesoTorneo('idTorneo'),
+    noPareadosCtrl.listarBloqueados
+);
+
 // GET /api/inscripciones/jugador/:idJugador
 router.get('/jugador/:idJugador',
     authMiddleware, cualquierAdmin,

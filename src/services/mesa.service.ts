@@ -6,6 +6,7 @@ import {
     AppError,
 } from '../middleware/error.middleware';
 import { MesaEstado } from '@prisma/client';
+import { bloqueadosDeRonda } from './no-pareados.service';
 
 const TIMEOUT_BLOQUEO_MS = 5 * 60 * 1000; // 5 minutos
 
@@ -116,6 +117,23 @@ export async function createMesa(dto: CreateMesaDto) {
         throw new ValidationError(`${jBlanco.nombre} ${jBlanco.apellido1} ya tiene una mesa asignada en esta ronda`);
     if (mesaN)
         throw new ValidationError(`${jNegro.nombre} ${jNegro.apellido1} ya tiene una mesa asignada en esta ronda`);
+
+    // Regla: quien perdió por incomparecencia sin avisar en la ronda anterior no puede ser pareado en esta
+    const ronda = await prisma.ronda.findUnique({
+        where: { idRonda },
+        select: { idTorneo: true, idTorneoCategoria: true, numeroRonda: true },
+    });
+    if (ronda) {
+        const bloqueados = await bloqueadosDeRonda(ronda.idTorneo, ronda.idTorneoCategoria, ronda.numeroRonda);
+        const infractor = bloqueados.find((b) => b.idJugador === idJugadorBlanco || b.idJugador === idJugadorNegro);
+        if (infractor) {
+            throw new AppError(
+                `${infractor.nombre} no avisó su inasistencia en la ronda ${infractor.rondaOrigen} (incomparecencia) y no puede ser pareado en la ronda ${ronda.numeroRonda}`,
+                409,
+                'JUGADOR_SIN_PAREO'
+            );
+        }
+    }
 
     return prisma.mesa.create({
         data: {

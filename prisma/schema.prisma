@@ -637,6 +637,8 @@ model Partida {
   descripcion_finalizacion String?           @db.Text
   duracion_minutos         Int?
   fecha_finalizacion       DateTime?
+  /// Solo en incomparecencia: ¿el jugador que no se presentó avisó de su inasistencia? (false = no puede ser pareado en la ronda siguiente)
+  aviso_inasistencia       Boolean?
 
   mesa             Mesa     @relation(fields: [idMesa], references: [idMesa], onDelete: Cascade, onUpdate: Cascade)
   jugador_ganador  Jugador? @relation(fields: [idJugadorGanador], references: [idJugador], onDelete: SetNull, onUpdate: Cascade)

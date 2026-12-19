@@ -1,6 +1,6 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../types';
-import { noPareadosDeRonda } from '../services/no-pareados.service';
+import { noPareadosDeRonda, bloqueadosDeRonda } from '../services/no-pareados.service';
 import { ValidationError } from '../middleware/error.middleware';
 
 const entero = (v: unknown, nombre: string): number => {
@@ -13,6 +13,18 @@ const entero = (v: unknown, nombre: string): number => {
 export const listar = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
         const data = await noPareadosDeRonda(
+            entero(req.params.idTorneo, 'Torneo'),
+            entero(req.params.idTorneoCategoria, 'Categoría'),
+            entero(req.params.numero, 'Ronda')
+        );
+        res.json({ ok: true, data });
+    } catch (e) { next(e); }
+};
+
+// GET /api/inscripciones/torneo/:idTorneo/categoria/:idTorneoCategoria/ronda/:numero/bloqueados
+export const listarBloqueados = async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+        const data = await bloqueadosDeRonda(
             entero(req.params.idTorneo, 'Torneo'),
             entero(req.params.idTorneoCategoria, 'Categoría'),
             entero(req.params.numero, 'Ronda')

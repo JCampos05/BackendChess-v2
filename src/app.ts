@@ -63,21 +63,6 @@ app.use((req, _res, next) => {
 
 // ── Health check ──────────────────────────────────────────────
 app.get('/health', (req, res) => {
-    // TEMPORAL (diagnóstico de IP real detrás de Tailscale Funnel): BORRAR este bloque después de la prueba.
-    const origen = req.socket.remoteAddress ?? '';
-    if (!origen.includes('127.0.0.1') && origen !== '::1') {
-        const tailscale = Object.fromEntries(
-            Object.entries(req.headers).filter(([k]) => k.startsWith('tailscale-'))
-        );
-        console.log('[DIAG-IP]', JSON.stringify({
-            socket: origen,
-            reqIp: req.ip,
-            xForwardedFor: req.headers['x-forwarded-for'] ?? null,
-            xRealIp: req.headers['x-real-ip'] ?? null,
-            forwarded: req.headers['forwarded'] ?? null,
-            tailscale
-        }));
-    }
     res.json({
         ok: true,
         // Tu propia IP tal como la ve el servidor: sirve para comprobar que los límites por IP distinguen a cada visitante
