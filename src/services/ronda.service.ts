@@ -1,5 +1,5 @@
 import prisma from '../config/database';
-import { NotFoundError, ValidationError, ForbiddenError } from '../middleware/error.middleware';
+import { NotFoundError, ValidationError, ForbiddenError, ConflictError } from '../middleware/error.middleware';
 import { RondaEstado } from '@prisma/client';
 
 export interface CreateRondaDto {
@@ -104,16 +104,27 @@ export async function createRonda(dto: CreateRondaDto) {
     if (!dto.idTorneo || !dto.idTorneoCategoria || !dto.numeroRonda)
         throw new ValidationError('Faltan campos obligatorios: idTorneo, idTorneoCategoria, numeroRonda');
 
-    return prisma.ronda.create({
-        data: {
-            idTorneo: dto.idTorneo,
-            idTorneoCategoria: dto.idTorneoCategoria,
-            numeroRonda: dto.numeroRonda,
-            fecha_inicio: dto.fecha_inicio ? new Date(dto.fecha_inicio as string) : new Date(),
-            estado: dto.estado ?? RondaEstado.pendiente,
-            notas: dto.notas ?? null,
-            fecha_creacion: new Date(),
-        },
+    return prisma.$transaction(async (tx) => {
+        // Bloquea la categoría para que dos peticiones simultáneas (doble clic) no creen la misma ronda
+        await tx.$queryRaw`SELECT idTorneoCat FROM torneo_categorias WHERE idTorneoCat = ${dto.idTorneoCategoria} FOR UPDATE`;
+
+        const existente = await tx.ronda.findFirst({
+            where: { idTorneoCategoria: dto.idTorneoCategoria, numeroRonda: dto.numeroRonda },
+            select: { idRonda: true },
+        });
+        if (existente) throw new ConflictError(`La Ronda ${dto.numeroRonda} ya existe en esta categoría`);
+
+        return tx.ronda.create({
+            data: {
+                idTorneo: dto.idTorneo,
+                idTorneoCategoria: dto.idTorneoCategoria,
+                numeroRonda: dto.numeroRonda,
+                fecha_inicio: dto.fecha_inicio ? new Date(dto.fecha_inicio as string) : new Date(),
+                estado: dto.estado ?? RondaEstado.pendiente,
+                notas: dto.notas ?? null,
+                fecha_creacion: new Date(),
+            },
+        });
     });
 }
 
