@@ -13,9 +13,6 @@ const crearTorneoBase = z.object({
     // Puntos del bye solicitado y del descanso por número impar: 0, medio punto o 1
     puntos_bye: z.number().refine((v) => v === 0 || v === 0.5 || v === 1, 'Los puntos del bye pueden ser 0, 0.5 o 1').default(0.5),
     puntos_descanso: z.number().refine((v) => v === 0 || v === 0.5 || v === 1, 'Los puntos del descanso pueden ser 0, 0.5 o 1').default(1),
-    // Hasta qué ronda se puede solicitar bye (0 = no se permite) y si se puede en la ronda 1
-    bye_hasta_ronda: z.number().int().min(0).max(20).default(0),
-    bye_primera_ronda: z.boolean().default(true),
     cupo_maximo: z.number().int().positive().optional().nullable(),
     notas: z.string().optional().nullable(),
     notas_importantes: z.string().trim().max(500, 'Las notas importantes admiten hasta 500 caracteres').optional().nullable(),
@@ -30,12 +27,9 @@ const crearTorneoBase = z.object({
     tipo_rating: z.enum(['sin_rating', 'estatal', 'nacional']).default('estatal'),
 });
 
-const reglaByeDentroDeRondas = (d: { rondas?: number; bye_hasta_ronda?: number }) =>
-    d.rondas === undefined || d.bye_hasta_ronda === undefined || d.bye_hasta_ronda <= d.rondas;
-const mensajeByeDentroDeRondas = { message: 'El bye solo puede solicitarse hasta la última ronda del torneo', path: ['bye_hasta_ronda'] };
 
-export const crearTorneoSchema = crearTorneoBase.refine(reglaByeDentroDeRondas, mensajeByeDentroDeRondas);
-export const actualizarTorneoSchema = crearTorneoBase.partial().refine(reglaByeDentroDeRondas, mensajeByeDentroDeRondas);
+export const crearTorneoSchema = crearTorneoBase;
+export const actualizarTorneoSchema = crearTorneoBase.partial();
 
 /** Anuncio de un torneo confirmado: solo se exige nombre y fecha. */
 export const anunciarTorneoSchema = z.object({

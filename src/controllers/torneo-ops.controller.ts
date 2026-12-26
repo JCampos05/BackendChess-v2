@@ -16,7 +16,7 @@ export const upsertTorneoCategoria = async (req: AuthRequest, res: Response, nex
         const {
             idTorneo, idCategoria, rondas, ritmo_juego,
             sistema_competencia, calendario, premios, desempates, activo,
-            cierre_inscripciones, cupo_maximo,
+            cierre_inscripciones, cupo_maximo, bye_hasta_ronda, bye_primera_ronda,
         } = req.body;
 
         if (!idTorneo || !idCategoria)
@@ -27,6 +27,8 @@ export const upsertTorneoCategoria = async (req: AuthRequest, res: Response, nex
             throw new ValidationError('El campo desempates debe ser un array');
         if (cupo_maximo !== undefined && cupo_maximo !== null && (isNaN(Number(cupo_maximo)) || Number(cupo_maximo) < 1))
             throw new ValidationError('El cupo máximo debe ser un número positivo');
+        if (bye_hasta_ronda !== undefined && (!Number.isInteger(Number(bye_hasta_ronda)) || Number(bye_hasta_ronda) < 0))
+            throw new ValidationError('La ronda límite del bye debe ser un entero mayor o igual a 0');
 
         const { data, created } = await TCSvc.upsertTorneoCategoria({
             idTorneo: Number(idTorneo),
@@ -40,6 +42,8 @@ export const upsertTorneoCategoria = async (req: AuthRequest, res: Response, nex
             activo: activo !== undefined ? Boolean(activo) : undefined,
             cierre_inscripciones: cierre_inscripciones ?? undefined,
             cupo_maximo: cupo_maximo !== undefined ? (cupo_maximo === null ? null : Number(cupo_maximo)) : undefined,
+            bye_hasta_ronda: bye_hasta_ronda !== undefined ? Number(bye_hasta_ronda) : undefined,
+            bye_primera_ronda: bye_primera_ronda !== undefined ? Boolean(bye_primera_ronda) : undefined,
         });
 
         res.status(created ? 201 : 200).json({

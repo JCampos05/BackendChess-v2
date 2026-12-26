@@ -135,20 +135,22 @@ export const actualizarInscripcion = async (
         }
 
         // El bye solicitado solo se puede pedir en las rondas que el torneo permite
-        const cfg = await prisma.torneo.findUnique({
-            where: { idTorneo: inscripcion.idTorneo },
-            select: { bye_hasta_ronda: true, bye_primera_ronda: true },
-        });
+        const cfg = inscripcion.idCategoria
+            ? await prisma.torneoCategoria.findFirst({
+                where: { idTorneo: inscripcion.idTorneo, idCategoria: inscripcion.idCategoria },
+                select: { bye_hasta_ronda: true, bye_primera_ronda: true },
+            })
+            : null;
         const previasMarcas = (inscripcion.rondas_estado ?? {}) as Record<string, string>;
         const nuevosByes = Object.entries((datosRondasEstado.rondas_estado === Prisma.DbNull ? {} : (datosRondasEstado.rondas_estado ?? {})) as Record<string, string>)
             .filter(([n, v]) => v === 'bye' && previasMarcas[n] !== 'bye')
             .map(([n]) => Number(n));
         if (nuevosByes.length > 0) {
             const hasta = cfg?.bye_hasta_ronda ?? 0;
-            if (hasta === 0) throw new ValidationError('Este torneo no permite solicitar bye');
+            if (hasta === 0) throw new ValidationError('Esta categoría no permite solicitar bye');
             const fuera = nuevosByes.find((n) => n > hasta);
-            if (fuera !== undefined) throw new ValidationError(`En este torneo el bye solo se puede solicitar hasta la ronda ${hasta} (pediste la ${fuera})`);
-            if (nuevosByes.includes(1) && cfg && !cfg.bye_primera_ronda) throw new ValidationError('Este torneo no permite solicitar bye en la primera ronda');
+            if (fuera !== undefined) throw new ValidationError(`En esta categoría el bye solo se puede solicitar hasta la ronda ${hasta} (pediste la ${fuera})`);
+            if (nuevosByes.includes(1) && cfg && !cfg.bye_primera_ronda) throw new ValidationError('Esta categoría no permite solicitar bye en la primera ronda');
         }
 
         // El bye de una ronda ya finalizada suma puntos: no se puede agregar, quitar ni cambiar

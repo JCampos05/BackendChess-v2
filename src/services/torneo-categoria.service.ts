@@ -20,6 +20,9 @@ export interface UpsertTorneoCategoriaDto {
     activo?: boolean;
     cierre_inscripciones?: Date | string | null;
     cupo_maximo?: number | null;
+    /** Hasta qué ronda se puede solicitar bye (0 = no se permite) y si vale en la ronda 1. */
+    bye_hasta_ronda?: number;
+    bye_primera_ronda?: boolean;
 }
 
 // ─── INCLUDE BASE ─────────────────────────────────────────────────────────────
@@ -45,6 +48,7 @@ export async function upsertTorneoCategoria(dto: UpsertTorneoCategoriaDto) {
     const {
         idTorneo, idCategoria, rondas, ritmo_juego, sistema_competencia,
         calendario, premios, desempates, activo, cierre_inscripciones, cupo_maximo,
+        bye_hasta_ronda, bye_primera_ronda,
     } = dto;
 
     const torneo = await prisma.torneo.findUnique({ where: { idTorneo } });
@@ -59,6 +63,12 @@ export async function upsertTorneoCategoria(dto: UpsertTorneoCategoriaDto) {
     const existente = await prisma.torneoCategoria.findUnique({
         where: { idTorneo_idCategoria: { idTorneo, idCategoria } },
     });
+
+    // El bye solo puede pedirse dentro de las rondas de ESTA categoría
+    const rondasFinal = rondas ?? existente?.rondas ?? 5;
+    const byeFinal = bye_hasta_ronda ?? existente?.bye_hasta_ronda ?? 0;
+    if (byeFinal < 0 || byeFinal > rondasFinal)
+        throw new ValidationError(`El bye solo puede solicitarse hasta la última ronda de la categoría (${rondasFinal})`);
 
     if (existente) {
         const updated = await prisma.torneoCategoria.update({
@@ -78,6 +88,8 @@ export async function upsertTorneoCategoria(dto: UpsertTorneoCategoriaDto) {
                     cierre_inscripciones: cierre_inscripciones ? cierreAFecha(cierre_inscripciones as string) : null,
                 }),
                 ...(cupo_maximo !== undefined && { cupo_maximo: cupo_maximo ?? null }),
+                ...(bye_hasta_ronda !== undefined && { bye_hasta_ronda }),
+                ...(bye_primera_ronda !== undefined && { bye_primera_ronda }),
             },
             include: includeCategoria,
         });
@@ -98,6 +110,8 @@ export async function upsertTorneoCategoria(dto: UpsertTorneoCategoriaDto) {
             activo: activo ?? true,
             cierre_inscripciones: cierre_inscripciones ? cierreAFecha(cierre_inscripciones as string) : undefined,
             cupo_maximo: cupo_maximo ?? undefined,
+            bye_hasta_ronda: bye_hasta_ronda ?? 0,
+            bye_primera_ronda: bye_primera_ronda ?? true,
         },
         include: includeCategoria,
     });

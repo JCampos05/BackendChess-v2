@@ -418,10 +418,8 @@ model Torneo {
   logo_public_id       String?        @db.VarChar(255)
   rondas               Int            @default(5)
 
-  // Bye SOLICITADO por el jugador: puntos que vale (0, 0.5 o 1) y hasta qué ronda se puede pedir (0 = no se permite).
+  // Bye SOLICITADO por el jugador: puntos que vale (0, 0.5 o 1). Hasta qué ronda se puede pedir se define por CATEGORÍA.
   puntos_bye           Decimal        @default(0.5) @db.Decimal(2, 1)
-  bye_hasta_ronda      Int            @default(0)
-  bye_primera_ronda    Boolean        @default(true)
   // Descanso por número impar (el sistema lo deduce): puntos que vale. Puede pasar en cualquier ronda.
   puntos_descanso      Decimal        @default(1.0) @db.Decimal(2, 1)
 
@@ -478,6 +476,10 @@ model TorneoCategoria {
   activo              Boolean   @default(true)
   cierre_inscripciones DateTime?
   cupo_maximo         Int?
+
+  // Bye solicitado: hasta qué ronda de esta categoría se puede pedir (0 = no se permite) y si vale en la ronda 1
+  bye_hasta_ronda     Int      @default(0)
+  bye_primera_ronda   Boolean  @default(true)
 
   torneo              Torneo    @relation(fields: [idTorneo], references: [idTorneo], onDelete: Cascade, onUpdate: Cascade)
   categoria           Categoria @relation(fields: [idCategoria], references: [idCategoria], onDelete: Cascade, onUpdate: Cascade)
