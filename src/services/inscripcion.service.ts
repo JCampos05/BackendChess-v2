@@ -99,7 +99,7 @@ export const actualizarInscripcion = async (
 ) => {
     const inscripcion = await prisma.inscripcion.findUnique({
         where:  { idInscripcion },
-        select: { idInscripcion: true, estado: true, monto_pagado: true, idTorneo: true, idJugador: true, idCategoria: true },
+        select: { idInscripcion: true, estado: true, monto_pagado: true, idTorneo: true, idJugador: true, idCategoria: true, rondas_estado: true, excluido: true },
     });
     if (!inscripcion) throw new NotFoundError('Inscripción no encontrada');
 
@@ -133,6 +133,52 @@ export const actualizarInscripcion = async (
 
             datosRondasEstado = { rondas_estado: marcas };
         }
+
+        // El bye de una ronda ya finalizada suma puntos: no se puede agregar, quitar ni cambiar
+        const nuevas = (datosRondasEstado.rondas_estado === Prisma.DbNull ? {} : (datosRondasEstado.rondas_estado ?? {})) as Record<string, string>;
+        const previas = (inscripcion.rondas_estado ?? {}) as Record<string, string>;
+        const cambiadasConBye = [...new Set([...Object.keys(previas), ...Object.keys(nuevas)])]
+            .filter((n) => previas[n] !== nuevas[n] && (previas[n] === 'bye' || nuevas[n] === 'bye'))
+            .map(Number);
+        if (cambiadasConBye.length > 0 && inscripcion.idCategoria) {
+            const finalizada = await prisma.ronda.findFirst({
+                where: {
+                    idTorneo: inscripcion.idTorneo,
+                    numeroRonda: { in: cambiadasConBye },
+                    estado: 'finalizada',
+                    torneo_categoria: { idCategoria: inscripcion.idCategoria },
+                },
+                select: { numeroRonda: true },
+            });
+            if (finalizada) throw new ConflictError(`La ronda ${finalizada.numeroRonda} ya está finalizada: no se puede modificar su bye`);
+        }
+    }
+
+    // Exclusión del torneo: el motivo es obligatorio y no puede tener mesa en una ronda sin terminar
+    let datosExclusion: { excluido?: boolean; motivo_exclusion?: string | null; fecha_exclusion?: Date | null } = {};
+    if (datos.excluido === true && !inscripcion.excluido) {
+        const motivo = datos.motivo_exclusion?.trim();
+        if (!motivo) throw new ValidationError('Indica el motivo de la exclusión');
+
+        if (inscripcion.idCategoria) {
+            const mesaAbierta = await prisma.mesa.findFirst({
+                where: {
+                    ronda: {
+                        idTorneo: inscripcion.idTorneo,
+                        estado: { not: 'finalizada' },
+                        torneo_categoria: { idCategoria: inscripcion.idCategoria },
+                    },
+                    OR: [{ idJugadorBlanco: inscripcion.idJugador }, { idJugadorNegro: inscripcion.idJugador }],
+                },
+                select: { ronda: { select: { numeroRonda: true } } },
+            });
+            if (mesaAbierta) {
+                throw new ConflictError(`El jugador tiene mesa en la ronda ${mesaAbierta.ronda.numeroRonda}, que aún no termina: registra su resultado (o elimina la mesa) antes de excluirlo`);
+            }
+        }
+        datosExclusion = { excluido: true, motivo_exclusion: motivo, fecha_exclusion: new Date() };
+    } else if (datos.excluido === false && inscripcion.excluido) {
+        datosExclusion = { excluido: false, motivo_exclusion: null, fecha_exclusion: null };
     }
 
     // Mapear 'pendiente' → 'pendiente_pago' por compatibilidad con payloads anteriores
@@ -171,6 +217,7 @@ export const actualizarInscripcion = async (
             ...(datos.notas          !== undefined && { notas:           datos.notas }),
             ...datosReembolso,
             ...datosRondasEstado,
+            ...datosExclusion,
             fecha_actualizacion: new Date(),
         },
         include: {

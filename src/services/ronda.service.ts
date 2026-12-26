@@ -1,6 +1,7 @@
 import prisma from '../config/database';
 import { NotFoundError, ValidationError, ForbiddenError, ConflictError } from '../middleware/error.middleware';
 import { RondaEstado } from '@prisma/client';
+import { aplicarPuntosBye } from './bye-puntos.service';
 
 export interface CreateRondaDto {
     idTorneo: number;
@@ -132,19 +133,29 @@ export async function updateRonda(id: number, dto: UpdateRondaDto) {
     const ronda = await prisma.ronda.findUnique({ where: { idRonda: id } });
     if (!ronda) throw new NotFoundError('Ronda no encontrada');
 
-    return prisma.ronda.update({
-        where: { idRonda: id },
-        data: {
-            ...(dto.numeroRonda !== undefined && { numeroRonda: dto.numeroRonda }),
-            ...(dto.fecha_inicio !== undefined && {
-                fecha_inicio: dto.fecha_inicio ? new Date(dto.fecha_inicio as string) : null,
-            }),
-            ...(dto.fecha_fin !== undefined && {
-                fecha_fin: dto.fecha_fin ? new Date(dto.fecha_fin as string) : null,
-            }),
-            ...(dto.estado !== undefined && { estado: dto.estado }),
-            ...(dto.notas !== undefined && { notas: dto.notas }),
-        },
+    const cierra = dto.estado === RondaEstado.finalizada && ronda.estado !== RondaEstado.finalizada;
+    const reabre = dto.estado !== undefined && dto.estado !== RondaEstado.finalizada && ronda.estado === RondaEstado.finalizada;
+
+    return prisma.$transaction(async (tx) => {
+        const actualizada = await tx.ronda.update({
+            where: { idRonda: id },
+            data: {
+                ...(dto.numeroRonda !== undefined && { numeroRonda: dto.numeroRonda }),
+                ...(dto.fecha_inicio !== undefined && {
+                    fecha_inicio: dto.fecha_inicio ? new Date(dto.fecha_inicio as string) : null,
+                }),
+                ...(dto.fecha_fin !== undefined && {
+                    fecha_fin: dto.fecha_fin ? new Date(dto.fecha_fin as string) : null,
+                }),
+                ...(dto.estado !== undefined && { estado: dto.estado }),
+                ...(dto.notas !== undefined && { notas: dto.notas }),
+            },
+        });
+
+        // Puntos del bye: se suman al finalizar la ronda y se restan si se reabre
+        if (cierra || reabre) await aplicarPuntosBye(tx, ronda, cierra ? 1 : -1);
+
+        return actualizada;
     });
 }
 

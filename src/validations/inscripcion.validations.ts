@@ -17,6 +17,9 @@ export const actualizarInscripcionSchema = z.object({
     reembolsado: z.boolean().optional(),
     monto_reembolsado: z.number().min(0, 'El monto no puede ser negativo').optional(),
     // Bye / ausencia por ronda: {"3": "bye", "5": "ausente"}. null = sin marcas. Reemplaza el mapa completo.
+    // Exclusión del torneo (el motivo es obligatorio al excluir). Reincorporar: excluido=false.
+    excluido: z.boolean().optional(),
+    motivo_exclusion: z.string().trim().max(255, 'El motivo admite hasta 255 caracteres').optional().nullable(),
     rondas_estado: z.record(z.string().regex(/^\d+$/, 'La ronda debe ser un número'), z.enum(['bye', 'ausente'])).nullable().optional(),
 });
 

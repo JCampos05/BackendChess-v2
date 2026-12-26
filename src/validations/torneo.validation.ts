@@ -10,6 +10,8 @@ export const crearTorneoSchema = z.object({
     hora_inicio: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Formato HH:MM o HH:MM:SS').optional(),
     hora_fin: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Formato HH:MM o HH:MM:SS').optional(),
     rondas: z.number().int().min(1).max(20).default(5),
+    // Puntos del bye: 0, medio punto o 1
+    puntos_bye: z.number().refine((v) => v === 0 || v === 0.5 || v === 1, 'Los puntos del bye pueden ser 0, 0.5 o 1').default(0),
     cupo_maximo: z.number().int().positive().optional().nullable(),
     notas: z.string().optional().nullable(),
     notas_importantes: z.string().trim().max(500, 'Las notas importantes admiten hasta 500 caracteres').optional().nullable(),

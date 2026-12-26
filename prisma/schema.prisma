@@ -418,6 +418,9 @@ model Torneo {
   logo_public_id       String?        @db.VarChar(255)
   rondas               Int            @default(5)
 
+  // Puntos que vale el bye en este torneo (0, 0.5 o 1). Se suman al finalizar la ronda a quien tiene marca 'bye'.
+  puntos_bye           Decimal        @default(0.0) @db.Decimal(2, 1)
+
   // Qué rating usa este torneo (se muestra en inscripciones, listas y mesas, y ordena los emparejamientos).
   // Los torneos existentes son 'estatal'. Para habilitar FIDE más adelante basta agregar el valor al enum TipoRating.
   tipo_rating          TipoRating     @default(estatal)
@@ -511,6 +514,11 @@ model Inscripcion {
 
   // Bye solicitado / ausencia avisada por ronda: {"3": "bye", "5": "ausente"}. El "descanso por impar" no se guarda: se deduce.
   rondas_estado       Json?
+
+  // Excluido del torneo: no se le parea más, pero conserva lo jugado. Se puede reincorporar.
+  excluido            Boolean            @default(false)
+  motivo_exclusion    String?            @db.VarChar(255)
+  fecha_exclusion     DateTime?
 
   // Edad del jugador calculada a la fecha del torneo (se guarda al inscribir)
   edad                Int?

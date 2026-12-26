@@ -96,7 +96,7 @@ router.get('/torneos/:slug/categorias/:categoria/rondas/:numero/no-pareados', vi
         const p = req.params as Params;
         const numero = Number(p.numero);
         if (!Number.isInteger(numero) || numero < 1) throw new NotFoundError('Ronda');
-        const lista = await noPareadosDeRonda(Number(p.idTorneo), Number(p.idTorneoCategoria), numero);
+        const lista = await noPareadosDeRonda(Number(p.idTorneo), Number(p.idTorneoCategoria), numero, false);
         res.json({ ok: true, data: lista.map(({ nombre, motivo }) => ({ nombre, motivo })) });
     } catch (err) { next(err); }
 }));

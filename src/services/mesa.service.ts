@@ -128,7 +128,9 @@ export async function createMesa(dto: CreateMesaDto) {
         const infractor = bloqueados.find((b) => b.idJugador === idJugadorBlanco || b.idJugador === idJugadorNegro);
         if (infractor) {
             throw new AppError(
-                `${infractor.nombre} no avisó su inasistencia en la ronda ${infractor.rondaOrigen} (incomparecencia) y no puede ser pareado en la ronda ${ronda.numeroRonda}`,
+                infractor.motivo === 'excluido'
+                    ? `${infractor.nombre} fue excluido del torneo y no puede ser pareado`
+                    : `${infractor.nombre} no avisó su inasistencia en la ronda ${infractor.rondaOrigen} (incomparecencia) y no puede ser pareado en la ronda ${ronda.numeroRonda}`,
                 409,
                 'JUGADOR_SIN_PAREO'
             );
