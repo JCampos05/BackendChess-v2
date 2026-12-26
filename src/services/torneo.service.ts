@@ -54,6 +54,8 @@ const INCLUDE_BASE = {
             desempates:           true,
             premios:              true,
             cupo_maximo:          true,
+            bye_hasta_ronda:      true,
+            bye_primera_ronda:    true,
             cierre_inscripciones: true,
             categoria: { select: { idCategoria: true, nombre: true, costo: true } },
         },
