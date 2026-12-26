@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
-import { NotFoundError, ConflictError, ForbiddenError } from '../middleware/error.middleware';
+import { NotFoundError, ConflictError, ForbiddenError, ValidationError } from '../middleware/error.middleware';
 import { generarSlugUnico } from '../utils/slug';
 import { cierreAFecha, inscripcionesCerradas } from '../utils/fecha.utils';
 import { borrarSiNadieLaUsa } from './torneo-logo.service';
@@ -208,6 +208,9 @@ export const crearTorneo = async (datos: CrearTorneoDto) => {
             hora_fin:             datos.hora_fin ? (datos.hora_fin.length === 5 ? `${datos.hora_fin}:00` : datos.hora_fin) : null,
             rondas:               datos.rondas,
             puntos_bye:           datos.puntos_bye,
+            puntos_descanso:      datos.puntos_descanso,
+            bye_hasta_ronda:      datos.bye_hasta_ronda,
+            bye_primera_ronda:    datos.bye_primera_ronda,
             tipo_rating:          datos.tipo_rating,
             cupo_maximo:          datos.cupo_maximo ?? null,
             notas:                datos.notas,
@@ -273,6 +276,13 @@ export const actualizarTorneo = async (
 ) => {
     const actual = await _verificarExiste(idTorneo);
 
+    if (datos.rondas !== undefined || datos.bye_hasta_ronda !== undefined) {
+        const cfg = await prisma.torneo.findUnique({ where: { idTorneo }, select: { rondas: true, bye_hasta_ronda: true } });
+        if ((datos.bye_hasta_ronda ?? cfg?.bye_hasta_ronda ?? 0) > (datos.rondas ?? cfg?.rondas ?? 0)) {
+            throw new ValidationError('El bye solo puede solicitarse hasta la última ronda del torneo');
+        }
+    }
+
     // El slug solo se regenera si el nombre realmente cambió — evita romper
     // enlaces ya compartidos por una edición que no toca el nombre.
     const nombreCambio = datos.nombre !== undefined && datos.nombre !== actual.nombre;
@@ -297,6 +307,9 @@ export const actualizarTorneo = async (
             ...(datos.hora_fin !== undefined && { hora_fin: datos.hora_fin.length === 5 ? `${datos.hora_fin}:00` : datos.hora_fin }),
             ...(datos.rondas       !== undefined && { rondas:       datos.rondas }),
             ...(datos.puntos_bye   !== undefined && { puntos_bye:   datos.puntos_bye }),
+            ...(datos.puntos_descanso   !== undefined && { puntos_descanso:   datos.puntos_descanso }),
+            ...(datos.bye_hasta_ronda   !== undefined && { bye_hasta_ronda:   datos.bye_hasta_ronda }),
+            ...(datos.bye_primera_ronda !== undefined && { bye_primera_ronda: datos.bye_primera_ronda }),
             ...(datos.tipo_rating  !== undefined && { tipo_rating:  datos.tipo_rating }),
             ...(datos.cupo_maximo  !== undefined && { cupo_maximo:  datos.cupo_maximo }),
             ...(datos.notas        !== undefined && { notas:        datos.notas }),

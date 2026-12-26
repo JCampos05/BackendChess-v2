@@ -1,41 +1,59 @@
 import { Prisma } from '@prisma/client';
-import { marcaDeRonda } from './no-pareados.service';
+import prisma from '../config/database';
+import { marcaDeRonda, noPareadosDeRonda } from './no-pareados.service';
 
 interface RondaRef { idTorneo: number; idTorneoCategoria: number; numeroRonda: number }
+export interface Bonificacion { idJugador: number; puntos: number; tipo: 'bye' | 'descanso' }
 
 /**
- * Suma (signo 1) o resta (-1) los puntos del bye del torneo a quienes tienen marca 'bye' en la ronda.
- * Se llama al pasar la ronda a "finalizada" (+1) y al sacarla de ese estado (-1), así no se cuentan dos veces.
- * El bye solo mueve puntos: no cuenta como partida jugada, victoria, empate ni derrota.
+ * Puntos que da una ronda SIN partida:
+ *  - Bye solicitado (marca 'bye' del admin): `puntos_bye` del torneo (0.5 por defecto).
+ *  - Descanso por número impar (lo deduce el sistema): `puntos_descanso` (1 por defecto), solo cuando hay
+ *    exactamente UN jugador sin mesa y sin marca. Si hay varios, alguien faltó sin avisar: se marca "Ausente"
+ *    o se parea, y no se regalan puntos por adivinar quién descansó.
+ * El ausente avisado y el excluido no suman.
+ */
+export const bonificacionesDeRonda = async (ronda: RondaRef): Promise<Bonificacion[]> => {
+    const torneo = await prisma.torneo.findUnique({
+        where: { idTorneo: ronda.idTorneo },
+        select: { puntos_bye: true, puntos_descanso: true },
+    });
+    const puntosBye = Number(torneo?.puntos_bye ?? 0);
+    const puntosDescanso = Number(torneo?.puntos_descanso ?? 0);
+    if (!puntosBye && !puntosDescanso) return [];
+
+    const sinMesa = await noPareadosDeRonda(ronda.idTorneo, ronda.idTorneoCategoria, ronda.numeroRonda, false);
+
+    const resultado: Bonificacion[] = [];
+    if (puntosBye) {
+        sinMesa.filter((j) => j.motivo === 'bye').forEach((j) => resultado.push({ idJugador: j.idJugador, puntos: puntosBye, tipo: 'bye' }));
+    }
+    const descansan = sinMesa.filter((j) => j.motivo === 'descanso');
+    if (puntosDescanso && descansan.length === 1) {
+        resultado.push({ idJugador: descansan[0].idJugador, puntos: puntosDescanso, tipo: 'descanso' });
+    }
+    return resultado;
+};
+
+/**
+ * Suma (signo 1) o resta (-1) esos puntos a las estadísticas. Se llama al pasar la ronda a "finalizada" (+1)
+ * y al sacarla de ese estado (-1), así no se cuentan dos veces. Solo mueve puntos: no cuenta como partida
+ * jugada, victoria, empate ni derrota.
  */
 export const aplicarPuntosBye = async (tx: Prisma.TransactionClient, ronda: RondaRef, signo: 1 | -1): Promise<void> => {
-    const torneo = await tx.torneo.findUnique({ where: { idTorneo: ronda.idTorneo }, select: { puntos_bye: true } });
-    const puntos = Number(torneo?.puntos_bye ?? 0);
-    if (!puntos) return;
+    // Si el bye/descanso se calculara con la ronda a medias se perderían marcas: el cálculo solo lee, no depende de la transacción
+    const bonificaciones = await bonificacionesDeRonda(ronda);
 
-    const categoria = await tx.torneoCategoria.findUnique({
-        where: { idTorneoCat: ronda.idTorneoCategoria },
-        select: { idCategoria: true },
-    });
-    if (!categoria) return;
-
-    const inscripciones = await tx.inscripcion.findMany({
-        where: { idTorneo: ronda.idTorneo, idCategoria: categoria.idCategoria, estado: 'confirmado' },
-        select: { idJugador: true, rondas_estado: true },
-    });
-
-    for (const insc of inscripciones) {
-        if (marcaDeRonda(insc.rondas_estado, ronda.numeroRonda) !== 'bye') continue;
-
+    for (const b of bonificaciones) {
         const est = await tx.estadisticaTorneo.findFirst({
-            where: { idJugador: insc.idJugador, idTorneo: ronda.idTorneo, idTorneoCategoria: ronda.idTorneoCategoria },
+            where: { idJugador: b.idJugador, idTorneo: ronda.idTorneo, idTorneoCategoria: ronda.idTorneoCategoria },
         });
         if (!est) {
             if (signo === -1) continue;
             await tx.estadisticaTorneo.create({
                 data: {
-                    idJugador: insc.idJugador, idTorneo: ronda.idTorneo, idTorneoCategoria: ronda.idTorneoCategoria,
-                    puntos, partidas_jugadas: 0, victorias: 0, empates: 0, derrotas: 0,
+                    idJugador: b.idJugador, idTorneo: ronda.idTorneo, idTorneoCategoria: ronda.idTorneoCategoria,
+                    puntos: b.puntos, partidas_jugadas: 0, victorias: 0, empates: 0, derrotas: 0,
                     fecha_actualizacion: new Date(),
                 },
             });
@@ -43,7 +61,10 @@ export const aplicarPuntosBye = async (tx: Prisma.TransactionClient, ronda: Rond
         }
         await tx.estadisticaTorneo.update({
             where: { idEstadistica: est.idEstadistica },
-            data: { puntos: Math.max(0, Number(est.puntos) + signo * puntos), fecha_actualizacion: new Date() },
+            data: { puntos: Math.max(0, Number(est.puntos) + signo * b.puntos), fecha_actualizacion: new Date() },
         });
     }
 };
+
+// Reexport para quien solo necesita saber si una inscripción tiene bye en una ronda
+export { marcaDeRonda };

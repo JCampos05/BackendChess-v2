@@ -3,7 +3,7 @@ import prisma from '../config/database';
 import { NotFoundError } from '../middleware/error.middleware';
 import { obtenerTipoRatingTorneo, ratingSegunTipo } from '../utils/rating.utils';
 import { claseDeTorneoCategoria } from './ritmo-rating-config.service';
-import { marcaDeRonda } from './no-pareados.service';
+import { bonificacionesDeRonda } from './bye-puntos.service';
 
 // ── Includes reutilizables ───────────────────────────────────
 
@@ -193,17 +193,16 @@ export const getEstadisticasHastaRonda = async (
         }
     }
 
-    // 4b. Puntos del bye: solo de las rondas ya finalizadas (igual que al guardarlos en las estadísticas)
-    const puntosBye = Number((await prisma.torneo.findUnique({ where: { idTorneo }, select: { puntos_bye: true } }))?.puntos_bye ?? 0);
-    if (puntosBye > 0) {
-        const finalizadas = await prisma.ronda.findMany({
-            where: { idTorneo, idTorneoCategoria, numeroRonda: { lte: numeroRonda }, estado: 'finalizada' },
-            select: { numeroRonda: true },
-        });
-        for (const insc of inscripciones) {
-            const stats = statsMap.get(insc.jugador.idJugador);
-            if (!stats) continue;
-            stats.puntos += finalizadas.filter((r) => marcaDeRonda(insc.rondas_estado, r.numeroRonda) === 'bye').length * puntosBye;
+    // 4b. Puntos del bye solicitado y del descanso por número impar: solo de las rondas ya finalizadas
+    // (igual que al guardarlos en las estadísticas al cerrar la ronda)
+    const finalizadas = await prisma.ronda.findMany({
+        where: { idTorneo, idTorneoCategoria, numeroRonda: { lte: numeroRonda }, estado: 'finalizada' },
+        select: { numeroRonda: true },
+    });
+    for (const r of finalizadas) {
+        for (const b of await bonificacionesDeRonda({ idTorneo, idTorneoCategoria, numeroRonda: r.numeroRonda })) {
+            const stats = statsMap.get(b.idJugador);
+            if (stats) stats.puntos += b.puntos;
         }
     }
 

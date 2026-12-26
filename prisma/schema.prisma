@@ -418,8 +418,12 @@ model Torneo {
   logo_public_id       String?        @db.VarChar(255)
   rondas               Int            @default(5)
 
-  // Puntos que vale el bye en este torneo (0, 0.5 o 1). Se suman al finalizar la ronda a quien tiene marca 'bye'.
-  puntos_bye           Decimal        @default(0.0) @db.Decimal(2, 1)
+  // Bye SOLICITADO por el jugador: puntos que vale (0, 0.5 o 1) y hasta qué ronda se puede pedir (0 = no se permite).
+  puntos_bye           Decimal        @default(0.5) @db.Decimal(2, 1)
+  bye_hasta_ronda      Int            @default(0)
+  bye_primera_ronda    Boolean        @default(true)
+  // Descanso por número impar (el sistema lo deduce): puntos que vale. Puede pasar en cualquier ronda.
+  puntos_descanso      Decimal        @default(1.0) @db.Decimal(2, 1)
 
   // Qué rating usa este torneo (se muestra en inscripciones, listas y mesas, y ordena los emparejamientos).
   // Los torneos existentes son 'estatal'. Para habilitar FIDE más adelante basta agregar el valor al enum TipoRating.
