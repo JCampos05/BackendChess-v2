@@ -2,7 +2,8 @@ import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { NotFoundError, ConflictError, ForbiddenError } from '../middleware/error.middleware';
 import { generarSlugUnico } from '../utils/slug';
-import { cierreAFecha, inscripcionesCerradas } from '../utils/fecha.utils';
+import { cierreAFecha, inscripcionesCerradas, obtenerZonaSistema } from '../utils/fecha.utils';
+import { DateTime } from 'luxon';
 import { borrarSiNadieLaUsa } from './torneo-logo.service';
 import {
     CrearTorneoDto,
@@ -111,6 +112,20 @@ const autoFinalizarVencidos = async (): Promise<void> => {
     });
 };
 
+/**
+ * ¿Ya llegó la hora de inicio del torneo? Se decide con su fecha + hora de inicio en la zona horaria de
+ * Configuración general (no la del navegador ni la del servidor). Sin hora de inicio cuenta desde las 00:00.
+ */
+const torneoIniciado = (torneo: { fecha: Date; hora_inicio: string | null }, zona: string): boolean => {
+    const dia = DateTime.fromJSDate(torneo.fecha, { zone: 'UTC' });
+    const [h, m] = (torneo.hora_inicio ?? '00:00:00').split(':').map(Number);
+    const inicio = DateTime.fromObject(
+        { year: dia.year, month: dia.month, day: dia.day, hour: h || 0, minute: m || 0 },
+        { zone: zona }
+    );
+    return DateTime.now() >= inicio;
+};
+
 export const listarTorneos = async (
     filtros: FiltrosTorneoDto & { fechaDesde?: Date; estadoIn?: string[] },
     usuario?: { idUsuario: number; rol: string }
@@ -144,7 +159,10 @@ export const listarTorneos = async (
         }),
     ]);
 
-    return { items, total, pagina, limite, totalPaginas: Math.ceil(total / limite) };
+    const zona = await obtenerZonaSistema();
+    const conInicio = items.map((torneo) => ({ ...torneo, iniciado: torneoIniciado(torneo, zona) }));
+
+    return { items: conInicio, total, pagina, limite, totalPaginas: Math.ceil(total / limite) };
 };
 
 // Anexa info de cupo (inscritos/cupoDisponible/llena) a torneos para
@@ -178,7 +196,7 @@ export const obtenerTorneoPorId = async (idTorneo: number) => {
         include: INCLUDE_DETALLE,
     });
     if (!torneo) throw new NotFoundError('Torneo no encontrado');
-    return torneo;
+    return { ...torneo, iniciado: torneoIniciado(torneo, await obtenerZonaSistema()) };
 };
 
 export const obtenerTorneoPorSlug = async (slug: string) => {
@@ -188,7 +206,7 @@ export const obtenerTorneoPorSlug = async (slug: string) => {
         include: INCLUDE_DETALLE,
     });
     if (!torneo) throw new NotFoundError('Torneo no encontrado');
-    return torneo;
+    return { ...torneo, iniciado: torneoIniciado(torneo, await obtenerZonaSistema()) };
 };
 
 // crearTorneo recibe solo datos — el controller ya no pasa idUsuario

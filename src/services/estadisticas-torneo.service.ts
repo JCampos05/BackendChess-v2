@@ -453,6 +453,49 @@ export const getListaInicialPublica = async (
         .sort((a, b) => b.rating - a.rating);
 };
 
+/**
+ * Clasificación provisional pública: puntos acumulados hasta la última ronda finalizada
+ * (partidas + bye + descanso). Se calcula al vuelo; NO escribe posicion_actual.
+ * Sin ronda finalizada devuelve []. Los jugadores excluidos no aparecen.
+ */
+export const getClasificacionProvisionalPublica = async (
+    idTorneo: number,
+    idTorneoCategoria: number
+) => {
+    const ultima = await prisma.ronda.findFirst({
+        where: { idTorneo, idTorneoCategoria, estado: 'finalizada' },
+        orderBy: { numeroRonda: 'desc' },
+        select: { numeroRonda: true },
+    });
+    if (!ultima) return { ronda: 0, ranking: [] };
+
+    const tipoRating = await obtenerTipoRatingTorneo(idTorneo);
+    const claseRitmo = tipoRating === 'nacional' ? await claseDeTorneoCategoria(idTorneoCategoria) : null;
+    const filas = (await getEstadisticasHastaRonda(idTorneo, idTorneoCategoria, ultima.numeroRonda)).filter((f) => !f.excluido);
+    const edadPor = await edadesDeInscripcion(idTorneo, filas.map((f) => f.idJugador));
+
+    return {
+        ronda: ultima.numeroRonda,
+        ranking: filas.map((f, i) => ({
+            idJugador: f.idJugador,
+            puntos: f.puntos,
+            partidas_jugadas: f.partidas_jugadas,
+            victorias: f.victorias,
+            empates: f.empates,
+            derrotas: f.derrotas,
+            posicion_actual: i + 1,
+            jugador: {
+                idJugador: f.jugador.idJugador,
+                nombre: f.jugador.nombre,
+                apellido1: f.jugador.apellido1,
+                apellido2: f.jugador.apellido2,
+                rating: ratingSegunTipo(f.jugador, tipoRating, claseRitmo),
+                edad: edadPor.get(f.idJugador) ?? null,
+            },
+        })),
+    };
+};
+
 /** Edad con la que se inscribió cada jugador en el torneo (idJugador → edad). */
 const edadesDeInscripcion = async (idTorneo: number, idsJugador: number[]) => {
     if (idsJugador.length === 0) return new Map<number, number | null>();

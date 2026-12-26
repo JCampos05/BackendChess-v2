@@ -88,6 +88,7 @@ router.get('/torneos/:slug/clasificacion-ritmos', via(torneo, torneoCtrl.clasifi
 router.get('/torneos/:slug/rondas', via(torneo, Ops.getRondasByTorneoPublico));
 router.get('/torneos/:slug/categorias/:categoria/lista-inicial', via(torneoYCategoria, estCtrl.getListaInicialPublica));
 router.get('/torneos/:slug/categorias/:categoria/ranking-final', via(torneoYCategoria, estCtrl.getRankingFinalPublico));
+router.get('/torneos/:slug/categorias/:categoria/clasificacion-provisional', via(torneoYCategoria, estCtrl.getClasificacionProvisionalPublica));
 router.get('/torneos/:slug/categorias/:categoria/rondas/:numero/mesas', via(torneoCategoriaRonda, Ops.getMesasByRondaPublico));
 
 // Jugadores sin mesa en la ronda y por qué (bye, ausente o descanso por número impar). Solo nombre y motivo.

@@ -30,6 +30,20 @@ export const getRankingFinalPublico = async (
     } catch (err) { next(err); }
 };
 
+export const getClasificacionProvisionalPublica = async (
+    req: AuthRequest,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const result = await service.getClasificacionProvisionalPublica(
+            Number(req.params.idTorneo),
+            Number(req.params.idTorneoCategoria)
+        );
+        res.json({ ok: true, data: result.ranking, ronda: result.ronda });
+    } catch (err) { next(err); }
+};
+
 // ── Protegidas ───────────────────────────────────────────────
 
 export const getAllEstadisticas = async (
